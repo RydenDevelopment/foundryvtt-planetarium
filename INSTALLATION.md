@@ -1,7 +1,7 @@
 # Installation
 
 - [Quick setup](#quick-setup): running in a few minutes with the default settings.
-- [Custom setup](#custom-setup): ports, time zone, database password and other options.
+- [Custom setup](#custom-setup): port, version and time zone.
 - [Troubleshooting](#troubleshooting)
 
 Building from source and running the tests are covered in [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
@@ -63,15 +63,12 @@ To change a default, create a file called `.env` next to `compose.yaml`
 | `PLANETARIUM_PORT` | `127.0.0.1:8080` | Where the web interface is available. The default only allows this computer. |
 | `PLANETARIUM_TAG` | `latest` | Planetarium version to run, e.g. `0.1.0` |
 | `TZ` | `UTC` | Time zone, e.g. `Europe/Stockholm` |
-| `MYSQL_PASSWORD` | `planetarium` | Database password. Set it **before the first start**: changing it later doesn't work (see below). |
-| `STORAGE_QUERYMODE` | `RawSql` | How Planetarium queries its database: `RawSql` or `Linq`. Both give the same results. |
 
 Example `.env`:
 
 ```
 PLANETARIUM_PORT=8080
 TZ=Europe/Stockholm
-MYSQL_PASSWORD=a-long-random-password
 ```
 
 ### Open the web interface to your network
@@ -88,21 +85,6 @@ Players reach your Foundry servers through a [Cloudflare Tunnel](https://develop
 so you don't need to open any ports on your router. You turn it on in Planetarium's settings with a
 tunnel token from your Cloudflare account. *(Coming soon.)*
 
-### Database password
-
-The database is only reachable by Planetarium, inside Docker. It is never available on your network,
-so the default password is safe to keep.
-
-MySQL stores the password when it first creates its database. To change it afterwards, remove the
-database (`docker compose down -v`, which **deletes all Planetarium data**), set the new password and
-start again.
-
-To look at the data, open a MySQL prompt:
-
-```bash
-docker compose exec mysql mysql -u planetarium -p planetarium
-```
-
 ### What gets installed
 
 | Container | Purpose |
@@ -115,43 +97,14 @@ Planetarium creates one container per Foundry server (using the
 [felddy/foundryvtt](https://github.com/felddy/foundryvtt-docker) image), and a `cloudflared`
 container if you turn on the tunnel. They are connected through a Docker network called `foundry`.
 
-Data is kept in Docker volumes: `planetarium_planetarium-data`, `planetarium_mysql-data`, and one
-volume per Foundry server.
-
-### Run without Compose
-
-Planetarium can also run on its own with a built-in SQLite database. It can't manage Foundry
-servers this way, because it has no access to Docker.
-
-```bash
-docker run -d -p 127.0.0.1:8080:8080 -v planetarium-data:/app/data \
-  -e Storage__Provider=Sqlite ghcr.io/rydendevelopment/foundryvtt-planetarium:latest
-```
-
-The image listens on port `8080` (plain HTTP), runs as a non-root user and keeps its data in `/app/data`.
-
-### All app settings
-
-The compose file sets these for you. They can also be passed as environment variables, with `__`
-(two underscores) in place of `:`, e.g. `Storage__Provider`.
-
-| Setting | Values | Default | What it does |
-|---|---|---|---|
-| `Storage:Provider` | `MySql`, `Sqlite` | `MySql` | Which database to use |
-| `Storage:QueryMode` | `RawSql`, `Linq` | `RawSql` | How the database is queried. Both give the same results. |
-| `Storage:MigrateOnStartup` | `true`, `false` | `true` | Create or update the database tables at startup |
-| `ConnectionStrings:MySql` | connection string | | Used with `MySql`, e.g. `server=mysql;port=3306;database=planetarium;user=planetarium;password=...` |
-| `ConnectionStrings:Sqlite` | connection string | `Data Source=data/planetarium.db` | Used with `Sqlite` |
-| `DOCKER_HOST` | Docker address | `tcp://docker-proxy:2375` | Where Planetarium reaches Docker |
-
-Settings are read at startup. Restart Planetarium after changing them.
+Data is kept in Docker volumes: Planetarium's own, and one per Foundry server.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
 | The page doesn't load | Check that all three containers are running: `docker compose ps`. Then read the logs: `docker compose logs planetarium`. |
-| Home page says **Not connected** | The database isn't reachable. Check `docker compose ps` shows `mysql` as healthy. If you changed `MYSQL_PASSWORD` after the first start, see [Database password](#database-password). |
+| Home page says **Not connected** | The database isn't reachable. Check that `docker compose ps` shows `mysql` as healthy, and read its logs: `docker compose logs mysql`. |
 | `port is already allocated` | Something else is using port 8080. Set another port, e.g. `PLANETARIUM_PORT=127.0.0.1:8081`. |
 | `manifest unknown` or `denied` when pulling | The image isn't published yet. [Build it from source](CONTRIBUTING.md#run-the-full-stack-from-source). |
 | Changed settings have no effect | Run `docker compose up -d` after editing `.env`. |

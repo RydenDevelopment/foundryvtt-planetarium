@@ -37,10 +37,8 @@ services:
       - planetarium-data:/app/data
     networks: [backend, admin, foundry]
 
-  # Planetarium's database (MySQL is temporary, for a course; SQLite replaces it later).
-  # Only reachable from Planetarium on the internal backend network, never published,
-  # so the default password is acceptable. Set MYSQL_PASSWORD in .env before the
-  # first start if you want your own.
+  # Planetarium's database. Only reachable from Planetarium on the internal backend
+  # network and never published.
   mysql:
     image: mysql:8.4
     restart: unless-stopped
