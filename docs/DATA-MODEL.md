@@ -74,3 +74,16 @@ plain text anywhere else.
 
 Settings are a **key/value store** (one row per setting), not one wide row with a column per setting.
 Planetarium has a single user, so a fixed one-row table would add nothing.
+
+### Licences
+
+A **licence** is its own entity with the metadata Planetarium needs (such as a label and which instance
+uses it). The licence key itself lives in the secrets table.
+
+### Backups
+
+Three entities:
+- **Backup schedule:** when backups run and how many are kept, per instance or per world.
+- **Backup destination:** where backups are stored: a local path and any number of rclone remotes.
+- **Backup:** a backup that was made. It is separate from the job that created it: the job is the record
+  of the operation, the backup is a file that can be restored, kept or removed.
