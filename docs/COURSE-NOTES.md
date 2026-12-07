@@ -1,0 +1,49 @@
+# Course notes: where the SQL is and how to run it
+
+Planetarium can run every database query as hand-written SQL (for the course) or as EF Core LINQ.
+The switch is `Storage:QueryMode` in `src/Planetarium.Web/appsettings.json`:
+
+```json
+"Storage": { "Provider": "MySql", "QueryMode": "RawSql" }
+```
+
+## Where to find the SQL
+All hand-written SQL is in one folder:
+
+`src/Planetarium.Data/Repositories/RawSql/`
+
+| File | Contents |
+|---|---|
+| `InstanceQueries.cs` | Queries for the `instances` table |
+| `WorldQueries.cs` | Queries for the `worlds` table |
+| `SqlDialect.cs` | The only MySQL-specific statement (`SELECT LAST_INSERT_ID();`) |
+| `RawSqlInstanceRepository.cs`, `RawSqlWorldRepository.cs` | The C# code that runs the queries |
+
+The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`.
+
+## Running a query in MySQL Workbench / DBeaver
+Each query is a plain SQL string between `"""` markers, with `@Name` parameters.
+In MySQL, `@Name` is also a session variable, so:
+
+1. Copy the `// SET ...` lines above the query, remove the `//`, and run them.
+2. Copy the SQL between the `"""` markers and run it unchanged.
+
+Example, from `InstanceQueries.GetById`:
+
+```sql
+SET @Id = 1;
+
+SELECT id, name, service_name, hostname, foundry_version, mode, created_utc
+FROM instances
+WHERE id = @Id;
+```
+
+## Connecting to the dev database
+Start MySQL with `docker compose -f compose.dev.yaml up -d` (after copying `.env.example` to `.env`).
+Connect to `127.0.0.1:3306`, database `planetarium`, user and password from `.env`.
+
+## Transactions
+These operations run several statements in one transaction:
+- Deleting an instance: `DeleteWorlds`, then `Delete`.
+- Setting the active world: `GetInstanceIdOfWorld`, then `SetActive`.
+- Every INSERT is followed by `SELECT LAST_INSERT_ID();` on the same connection to get the new id.
