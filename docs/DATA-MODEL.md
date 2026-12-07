@@ -154,3 +154,91 @@ use. All of these foreign keys are `RESTRICT` (see Deleting).
 
 - Events and backups lose their instance link when an instance is deleted, so they store the instance
   (and world) name as text when they are created.
+
+### ER diagram
+
+Only keys and links are shown; columns and types are decided in step 4, and the keys of the junction
+tables in step 5. Table names are working names.
+
+```mermaid
+erDiagram
+    licences |o--o{ instances : "assigned to"
+    instances ||--o{ worlds : "has"
+    worlds |o--o| instances : "launch world"
+    instances |o--o{ jobs : "runs"
+    instances |o--o{ events : "about"
+    jobs |o--o{ events : "reported by"
+
+    instances ||--o{ backup_schedules : "scheduled for"
+    worlds |o--o{ backup_schedules : "per-world schedule"
+    instances |o--o{ backups : "backup of"
+    worlds |o--o{ backups : "backup of"
+    jobs |o--o| backups : "made by"
+    backups ||--o{ backup_copies : "copied as"
+    backup_destinations ||--o{ backup_copies : "stores"
+
+    events ||--o{ event_deliveries : "sent as"
+    notification_targets ||--o{ event_deliveries : "receives"
+
+    secrets ||--o| licences : "licence key"
+    secrets ||--o| instances : "admin key"
+    secrets |o--o| backup_destinations : "credentials"
+    secrets |o--o| notification_targets : "webhook / address"
+
+    instances {
+        int id PK
+        int licence_id FK
+        string admin_key_secret FK
+        int launch_world_id FK
+    }
+    worlds {
+        int id PK
+        int instance_id FK
+    }
+    licences {
+        int id PK
+        string key_secret FK
+    }
+    secrets {
+        string key PK
+    }
+    settings {
+        string key PK
+    }
+    jobs {
+        int id PK
+        int instance_id FK
+    }
+    events {
+        int id PK
+        int instance_id FK
+        int job_id FK
+    }
+    backup_schedules {
+        int id PK
+        int instance_id FK
+        int world_id FK
+    }
+    backups {
+        int id PK
+        int instance_id FK
+        int world_id FK
+        int job_id FK
+    }
+    backup_destinations {
+        int id PK
+        string credentials_secret FK
+    }
+    backup_copies {
+        int backup_id FK
+        int destination_id FK
+    }
+    notification_targets {
+        int id PK
+        string target_secret FK
+    }
+    event_deliveries {
+        int event_id FK
+        int target_id FK
+    }
+```
