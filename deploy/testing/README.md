@@ -1,10 +1,14 @@
-# Foundry VTT stack
+# Foundry VTT test stack
 
-A Docker Compose stack that runs Foundry VTT instances (Systems, in Planetarium terms), one
-container per instance, each with its own data volume, secrets and licence. It uses the
-[felddy/foundryvtt](https://github.com/felddy/foundryvtt-docker) image.
+A hand-written Docker Compose stack that runs Foundry VTT instances (Systems, in Planetarium
+terms), one container per instance, each with its own data volume, secrets and licence. It uses
+the [felddy/foundryvtt](https://github.com/felddy/foundryvtt-docker) image.
 
-Planetarium itself will manage this stack later. For now it is run by hand.
+**What it's for:** testing Planetarium against real Foundry instances, and running Foundry by hand
+before Planetarium can. In normal use Planetarium creates, changes and removes Foundry instances
+itself through the Docker API; the base stack in [`deploy/`](../README.md) only starts Planetarium
+and its helpers. This test stack mirrors the settings Planetarium uses, so it doubles as a
+readable reference.
 
 ## Files
 
@@ -20,7 +24,7 @@ Real `.env`, secrets and instance files are ignored by Git. Never commit them.
 
 ## Set up
 
-Run these from the `deploy/` folder.
+Run these from the `deploy/testing/` folder.
 
 1. Create the settings file:
 
@@ -73,9 +77,10 @@ The first start downloads Foundry (about a minute). Then open <http://localhost:
 Stop with `docker compose -f compose.yaml -f compose.local.yaml down`. The data stays in the
 `foundry_dev-data` volume; `down -v` deletes it.
 
-## Run in production (behind Cloudflare Tunnel)
+## Run behind Cloudflare Tunnel (manual)
 
-In production nothing is published on the host. The `cloudflared` container connects out to
+Planetarium will start and configure `cloudflared` itself once its Cloudflare setting exists.
+Until then this stack can run it by hand. Nothing is published on the host: the `cloudflared` container connects out to
 Cloudflare and forwards each public hostname to its instance over the internal `foundry` network.
 
 1. In the Cloudflare dashboard (Zero Trust → Networks → Tunnels), create a tunnel and copy its token

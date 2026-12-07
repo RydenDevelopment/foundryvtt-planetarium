@@ -1,6 +1,8 @@
-# FoundryVTT Planetarium: Foundry VTT stack.
+# FoundryVTT Planetarium: Foundry VTT TEST stack (hand-written).
+# For testing Planetarium against real Foundry instances. In normal use Planetarium
+# creates instances itself through the Docker API (see deploy/README.md).
 # One service per Foundry instance (System), each with its own data volume,
-# secrets file and licence. See deploy/README.md.
+# secrets file and licence. See deploy/testing/README.md.
 #
 # No ports are published here: in production, Cloudflare Tunnel reaches each
 # instance at http://<service>:30000 on the internal network. For local testing

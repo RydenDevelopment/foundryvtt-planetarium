@@ -488,8 +488,8 @@ $RECYCLE.BIN/
 data/
 
 # Foundry deploy stack: real secrets and per-instance settings stay local
-deploy/.env
-deploy/secrets/*.json
-!deploy/secrets/*.example.json
-deploy/instances/*.env
-!deploy/instances/*.example.env
+deploy/**/.env
+deploy/**/secrets/*.json
+!deploy/**/secrets/*.example.json
+deploy/**/instances/*.env
+!deploy/**/instances/*.example.env
