@@ -45,6 +45,18 @@ services:
   # env file (instances/strahd.env) and hostname variable (STRAHD_HOSTNAME in .env).
   # Use a different licence key for each instance players use at the same time.
 
+  # Cloudflare Tunnel connector. Start with: docker compose --profile tunnel up -d
+  # In the Cloudflare dashboard, point each public hostname at http://<service>:30000
+  # (e.g. dev.example.com -> http://dev:30000).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    networks: [foundry]
+
 networks:
   foundry:
     name: foundry
