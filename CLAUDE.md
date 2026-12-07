@@ -17,7 +17,7 @@ Read this file, `docs/BRIEF.md` and `PROGRESS.md`, then continue from "Next step
 - "wrap up" = finish or safely stop the step, commit, update PROGRESS.md, stop.
 - Destructive commands need approval; show `sudo` commands for the user to run.
 - Foundry API questions: check the installed version's `resources/app/` source and the official API docs.
-- GitHub home: `RydenDevelopment/foundryvtt-planetarium` (not created yet; ask before creating or pushing).
+- GitHub: https://github.com/RydenDevelopment/foundryvtt-planetarium (public, default branch `develop`). Ask before pushing.
 
 ## Stack
 - .NET 10, Blazor Web App (Interactive Server), EF Core 10, xUnit.
