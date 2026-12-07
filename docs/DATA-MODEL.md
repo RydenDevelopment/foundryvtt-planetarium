@@ -104,3 +104,12 @@ How it is stored (a junction table with delivery time and status) is decided in 
 Many-to-one: an instance uses at most one licence, and one licence can be assigned to several instances.
 Sharing a licence between player-facing instances shows a warning, but is allowed: the owner decides.
 Licences are owned permanently by the user, so a licence stays even when instances are removed.
+
+### Deleting
+
+Rows are **deleted for real** (no soft-delete flag).
+
+**Important entities are only ever deleted directly**, never as a side effect of deleting something else:
+licences and secrets (licence keys, admin keys, credentials, tokens). Foreign keys that point at them use
+`ON DELETE RESTRICT`, so a licence or secret that is still in use can't be deleted until nothing refers
+to it. Deleting an instance never deletes its licence or secrets.
