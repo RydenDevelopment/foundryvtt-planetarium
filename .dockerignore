@@ -9,3 +9,6 @@
 tests/
 docs/
 *.md
+
+# Foundry stack: holds local secrets, never part of the image build
+deploy/
