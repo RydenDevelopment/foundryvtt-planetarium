@@ -87,3 +87,12 @@ Three entities:
 - **Backup destination:** where backups are stored: a local path and any number of rclone remotes.
 - **Backup:** a backup that was made. It is separate from the job that created it: the job is the record
   of the operation, the backup is a file that can be restored, kept or removed.
+
+### Notifications
+
+The **event log is the message**: a notification is an event (for example "backup failed") sent to one
+or more **notification targets** (a Discord webhook, an ntfy topic, an email address). Targets are their
+own entity; secret parts such as webhook URLs live in the secrets table.
+
+One event can go to many targets, and one target receives many events: a many-to-many relationship.
+How it is stored (a junction table with delivery time and status) is decided in step 3.
