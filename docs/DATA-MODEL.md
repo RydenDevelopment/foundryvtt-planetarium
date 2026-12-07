@@ -128,3 +128,29 @@ to it. Deleting an instance never deletes its licence or secrets.
 | Relationship | Cardinality | On delete of the parent |
 |---|---|---|
 | Backup → Instance / World | a backup is of a whole instance or of one world (nullable) | `SET NULL`: backups outlive the instance or world they came from, so they can still be restored |
+| Backup → Job | the job that made it (nullable) | `SET NULL`: the backup survives its job |
+| Backup ↔ Destination | many-to-many through a **junction table**, one row per copy (path, status) | Deleting a backup `CASCADE`s its copy rows. A destination that still holds copies can't be deleted (`RESTRICT`). |
+
+### Backup schedules
+
+| Relationship | Cardinality | On delete of the parent |
+|---|---|---|
+| Backup schedule → Instance | always one instance (required) | `CASCADE` |
+| Backup schedule → World | optional, for per-world schedules on rotating instances | `CASCADE` |
+
+### Events and notifications
+
+| Relationship | Cardinality | On delete of the parent |
+|---|---|---|
+| Event → Job | optional | `SET NULL`: log entries survive their job |
+| Event ↔ Notification target | many-to-many through a **junction table**, one row per delivery (time, status) | Deleting an event or a target `CASCADE`s its delivery rows |
+
+### Secrets
+
+Licences, instances (admin key), backup destinations and notification targets point at the secrets they
+use. All of these foreign keys are `RESTRICT` (see Deleting).
+
+### To carry into step 4
+
+- Events and backups lose their instance link when an instance is deleted, so they store the instance
+  (and world) name as text when they are created.
