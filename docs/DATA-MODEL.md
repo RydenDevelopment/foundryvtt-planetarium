@@ -96,3 +96,11 @@ own entity; secret parts such as webhook URLs live in the secrets table.
 
 One event can go to many targets, and one target receives many events: a many-to-many relationship.
 How it is stored (a junction table with delivery time and status) is decided in step 3.
+
+## 3. Relationships
+
+### Instance → Licence
+
+Many-to-one: an instance uses at most one licence, and one licence can be assigned to several instances.
+Sharing a licence between player-facing instances shows a warning, but is allowed: the owner decides.
+Licences are owned permanently by the user, so a licence stays even when instances are removed.
