@@ -100,7 +100,14 @@ asset library on Cloudflare R2 that keeps every image link in your worlds up to 
 
 ## Getting started
 
-See [INSTALLATION.md](INSTALLATION.md) for requirements, setup and configuration.
+With Docker installed, download one file and start it:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/RydenDevelopment/foundryvtt-planetarium/main/deploy/compose.yaml
+docker compose up -d
+```
+
+Then open <http://localhost:8080>. See [INSTALLATION.md](INSTALLATION.md) for the full guide and custom settings.
 
 ## Built with
 

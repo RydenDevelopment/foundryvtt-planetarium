@@ -1,199 +1,110 @@
 # Installation
 
-How to run FoundryVTT Planetarium, configure it, and develop on it.
-
-> **Early development.** Planetarium currently runs as a web app with its database, but does not
-> manage Foundry servers yet. The production setup (Planetarium next to your Foundry containers,
-> behind a Cloudflare Tunnel) will be documented here once that part is built.
-> See [PROGRESS.md](PROGRESS.md) for the current state.
-
-## Contents
-- [Requirements](#requirements)
-- [Option 1: Run everything in Docker](#option-1-run-everything-in-docker)
-- [Option 2: Run from source](#option-2-run-from-source)
-- [Configuration](#configuration)
-- [Database](#database)
-- [Running the tests](#running-the-tests)
+- [Quick setup](#quick-setup): running in a few minutes with the default settings.
+- [Custom setup](#custom-setup): port, version and time zone.
 - [Troubleshooting](#troubleshooting)
 
-## Requirements
+Building from source and running the tests are covered in [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
 
-| What | Version | Needed for |
-|---|---|---|
-| [Docker](https://docs.docker.com/get-docker/) with Docker Compose v2 | recent | Running MySQL and the Planetarium container |
-| [.NET SDK](https://dotnet.microsoft.com/download) | 10.0 | Running from source and running the tests |
-| Git | any | Getting the code |
+> **Early development.** The Planetarium image is published with the first release. Until then,
+> [build it from source](CONTRIBUTING.md#run-the-full-stack-from-source).
 
-Planetarium runs on Linux and Windows. Docker Desktop works on Windows and macOS.
+## Quick setup
 
-Get the code:
+You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose. A Linux server is
+recommended. Docker Desktop on Windows or macOS works too.
 
-```bash
-git clone https://github.com/RydenDevelopment/foundryvtt-planetarium.git
-cd foundryvtt-planetarium
-```
-
-## Option 1: Run everything in Docker
-
-This starts MySQL and Planetarium as containers. No .NET SDK needed.
-
-1. Create your `.env` file from the example and change the passwords:
-
-   ```bash
-   cp .env.example .env              # Linux / macOS
-   Copy-Item .env.example .env       # Windows PowerShell
-   ```
-
-2. Build and start the stack:
-
-   ```bash
-   docker compose -f compose.dev.yaml --profile app up -d --build
-   ```
-
-3. Open <http://localhost:8080>. The home page should say **Connected**.
-
-Planetarium waits until MySQL is healthy and creates its tables on first start.
-
-Stop the stack with `docker compose -f compose.dev.yaml --profile app down`.
-Your data stays in the Docker volumes `mysql-data` and `planetarium-data`. Add `-v` to delete them too.
-
-Both ports are bound to `127.0.0.1` only, so they are not reachable from other machines.
-
-## Option 2: Run from source
-
-For development. MySQL runs in Docker, Planetarium runs on your machine.
-
-1. Create `.env` as in Option 1.
-2. Start MySQL only:
-
-   ```bash
-   docker compose -f compose.dev.yaml up -d
-   ```
-
-3. Run Planetarium:
-
-   ```bash
-   dotnet run --project src/Planetarium.Web
-   ```
-
-4. Open <http://localhost:5119>.
-
-The development settings in `src/Planetarium.Web/appsettings.Development.json` connect to
-`localhost:3306` with user `planetarium` and password `planetarium-dev`, the defaults in
-`.env.example`. If you changed `MYSQL_PASSWORD`, override the connection string (see below).
-
-### Without MySQL
-
-To try Planetarium without Docker, use SQLite. The database file is created in
-`src/Planetarium.Web/data/`.
+**1. Download the compose file** into a new, empty folder:
 
 ```bash
-Storage__Provider=Sqlite dotnet run --project src/Planetarium.Web      # Linux / macOS
+mkdir planetarium && cd planetarium
+curl -fsSLO https://raw.githubusercontent.com/RydenDevelopment/foundryvtt-planetarium/main/deploy/compose.yaml
 ```
 ```powershell
-$env:Storage__Provider = "Sqlite"; dotnet run --project src/Planetarium.Web   # Windows PowerShell
+mkdir planetarium; cd planetarium
+Invoke-WebRequest https://raw.githubusercontent.com/RydenDevelopment/foundryvtt-planetarium/main/deploy/compose.yaml -OutFile compose.yaml
 ```
 
-## Configuration
+**2. Start Planetarium:**
 
-Settings come from `src/Planetarium.Web/appsettings.json`, then `appsettings.<Environment>.json`,
-then environment variables. In environment variables, `:` becomes `__` (two underscores),
-for example `Storage:Provider` is set with `Storage__Provider`.
-
-### Storage
-
-| Setting | Values | Default | Meaning |
-|---|---|---|---|
-| `Storage:Provider` | `MySql`, `Sqlite` | `MySql` | Which database to use |
-| `Storage:QueryMode` | `RawSql`, `Linq` | `RawSql` | How the app queries the database: hand-written SQL or EF Core LINQ. Both give the same results. |
-| `Storage:MigrateOnStartup` | `true`, `false` | `true` | Create or update the database tables when the app starts |
-| `ConnectionStrings:MySql` | connection string | empty (set in Development) | Used when the provider is `MySql` |
-| `ConnectionStrings:Sqlite` | connection string | `Data Source=data/planetarium.db` | Used when the provider is `Sqlite` |
-
-These are read once at startup. Restart Planetarium after changing them.
-
-MySQL connection string format:
-
-```
-server=localhost;port=3306;database=planetarium;user=planetarium;password=YOUR_PASSWORD
+```bash
+docker compose up -d
 ```
 
-> MySQL and the `RawSql` mode are there for a course the author is taking. SQLite with LINQ
-> will become the default afterwards, and the MySQL option may be removed.
+Docker downloads the images and starts them. The first start takes a minute.
 
-### `.env` variables (Docker Compose)
+**3. Open <http://localhost:8080>.** The home page says **Connected** when everything is running.
 
-| Variable | Default | Meaning |
+From here on, everything is set up in Planetarium itself.
+
+### Everyday commands
+
+Run these in the folder with `compose.yaml`:
+
+| To | Run |
+|---|---|
+| See what's running | `docker compose ps` |
+| Read the logs | `docker compose logs -f planetarium` |
+| Update to the latest version | `docker compose pull && docker compose up -d` |
+| Stop Planetarium | `docker compose down` |
+| Remove Planetarium and its database | `docker compose down -v` |
+
+Stopping Planetarium does not stop your Foundry servers. They keep running on their own.
+
+## Custom setup
+
+### Settings
+
+To change a default, create a file called `.env` next to `compose.yaml`
+([example](deploy/.env.example)) and run `docker compose up -d` again.
+
+| Variable | Default | What it does |
 |---|---|---|
-| `MYSQL_ROOT_PASSWORD` | `change-me-root` | MySQL root password. Change it. |
-| `MYSQL_DATABASE` | `planetarium` | Database name |
-| `MYSQL_USER` | `planetarium` | Database user for Planetarium |
-| `MYSQL_PASSWORD` | `planetarium-dev` | Password for that user. Change it outside development. |
-| `MYSQL_PORT` | `3306` | Port MySQL is published on, on `127.0.0.1` |
-| `STORAGE_PROVIDER` | `MySql` | Passed to the container as `Storage__Provider` |
-| `STORAGE_QUERYMODE` | `RawSql` | Passed to the container as `Storage__QueryMode` |
+| `PLANETARIUM_PORT` | `127.0.0.1:8080` | Where the web interface is available. The default only allows this computer. |
+| `PLANETARIUM_TAG` | `latest` | Planetarium version to run, e.g. `0.1.0` |
+| `TZ` | `UTC` | Time zone, e.g. `Europe/Stockholm` |
 
-`.env` holds secrets. It is ignored by Git; never commit it.
+Example `.env`:
 
-MySQL reads the passwords only when it creates its data volume. To change them later, change
-them in MySQL as well, or remove the volume (`docker compose -f compose.dev.yaml down -v`, which
-deletes the data).
-
-### Container image
-
-The `Dockerfile` builds a small runtime image that:
-- listens on port `8080` (plain HTTP; put TLS in front of it, e.g. a Cloudflare Tunnel),
-- runs as a non-root user,
-- keeps its own data in `/app/data` (mount a volume there; the SQLite database lives here).
-
-```bash
-docker build -t foundryvtt-planetarium .
-docker run -d -p 127.0.0.1:8080:8080 -v planetarium-data:/app/data \
-  -e Storage__Provider=Sqlite foundryvtt-planetarium
+```
+PLANETARIUM_PORT=8080
+TZ=Europe/Stockholm
 ```
 
-## Database
+### Open the web interface to your network
 
-Planetarium creates and updates its own tables when it starts (`Storage:MigrateOnStartup`).
+By default only the computer running Planetarium can open it. To reach it from other computers on
+your network, set `PLANETARIUM_PORT=8080` and open `http://<server-address>:8080`.
 
-To look at the data, connect any MySQL client (MySQL Workbench, DBeaver, the `mysql` command)
-to `127.0.0.1:3306`, database `planetarium`, with the user and password from `.env`.
-[docs/COURSE-NOTES.md](docs/COURSE-NOTES.md) explains where each SQL query is and how to run it
-by hand. The full schema is in [docs/sql/](docs/sql/).
+Never make the web interface reachable from the internet: it controls Docker on your server. To use
+it from elsewhere, connect through a VPN or an SSH tunnel, or protect it with Cloudflare Access.
 
-### Changing the schema (developers)
+### Remote access for players
 
-Migrations are kept separately for MySQL and SQLite. After changing the model, add one for each:
+Players reach your Foundry servers through a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/),
+so you don't need to open any ports on your router. You turn it on in Planetarium's settings with a
+tunnel token from your Cloudflare account. *(Coming soon.)*
 
-```bash
-dotnet tool restore
-dotnet ef migrations add <Name> --project src/Planetarium.Data --context MySqlPlanetariumDbContext --output-dir Migrations/MySql
-dotnet ef migrations add <Name> --project src/Planetarium.Data --context SqlitePlanetariumDbContext --output-dir Migrations/Sqlite
-```
+### What gets installed
 
-## Running the tests
+| Container | Purpose |
+|---|---|
+| `planetarium` | The web interface |
+| `mysql` | Planetarium's database |
+| `docker-proxy` | Gives Planetarium access to the parts of Docker it needs, and nothing else |
 
-```bash
-dotnet test
-```
+Planetarium creates one container per Foundry server (using the
+[felddy/foundryvtt](https://github.com/felddy/foundryvtt-docker) image), and a `cloudflared`
+container if you turn on the tunnel. They are connected through a Docker network called `foundry`.
 
-This runs the repository tests on an in-memory SQLite database, in both query modes.
-The MySQL tests are skipped unless you point them at a MySQL server. They need a user that may
-create and drop databases; each test creates its own `planetarium_test_*` database and removes it.
-
-```bash
-PLANETARIUM_TEST_MYSQL="server=localhost;port=3306;user=root;password=YOUR_ROOT_PASSWORD" dotnet test
-```
-```powershell
-$env:PLANETARIUM_TEST_MYSQL = "server=localhost;port=3306;user=root;password=YOUR_ROOT_PASSWORD"; dotnet test
-```
+Data is kept in Docker volumes: Planetarium's own, and one per Foundry server.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| Home page says **Not connected** | Check MySQL is running (`docker compose -f compose.dev.yaml ps`) and that the password in the connection string matches `MYSQL_PASSWORD`. |
-| App stops at startup with a database error | Same as above: with `MigrateOnStartup` on, Planetarium needs the database at startup. |
-| `port is already allocated` for 3306 | Another MySQL is running. Set `MYSQL_PORT=3307` in `.env` and use `port=3307` in the connection string. |
-| Changed `.env` passwords have no effect | MySQL only reads them on first start. See the `.env` section above. |
-| `dotnet ef` not found | Run `dotnet tool restore` in the repository root. |
+| The page doesn't load | Check that all three containers are running: `docker compose ps`. Then read the logs: `docker compose logs planetarium`. |
+| Home page says **Not connected** | The database isn't reachable. Check that `docker compose ps` shows `mysql` as healthy, and read its logs: `docker compose logs mysql`. |
+| `port is already allocated` | Something else is using port 8080. Set another port, e.g. `PLANETARIUM_PORT=127.0.0.1:8081`. |
+| `manifest unknown` or `denied` when pulling | The image isn't published yet. [Build it from source](CONTRIBUTING.md#run-the-full-stack-from-source). |
+| Changed settings have no effect | Run `docker compose up -d` after editing `.env`. |
