@@ -49,3 +49,28 @@ foreign key.
 
 This refines the rule in step 1: stable identifying data from Foundry (ids and names) may be stored so
 Planetarium's own data can refer to it; data that changes often is always read live.
+
+### Jobs and events
+
+Two separate entities:
+- A **job** is an operation Planetarium runs (backup, restore, clone, start, stop, scan). It has a start,
+  an end and a result.
+- An **event** is something that happened at one moment: a crash reported by Docker, a disk alert, a world
+  archived or restored, a setting changed, a job that failed. Events form the admin log.
+
+Planetarium triggers both itself; no OS scheduler or external script is needed:
+- Scheduled jobs run from a scheduler inside Planetarium. Each schedule stores when it last ran, so runs
+  missed while Planetarium was down are found at startup.
+- Manual jobs are started from the UI and run by the same job runner (one lock per instance).
+- Events come from Docker's event stream (through the socket proxy) and from Planetarium's own actions.
+
+### Secrets
+
+One table holds every encrypted value as a **key/value store**: licence keys, admin keys, Foundry account
+credentials, the Cloudflare tunnel token and similar. Values are encrypted; nothing secret is stored in
+plain text anywhere else.
+
+### Settings
+
+Settings are a **key/value store** (one row per setting), not one wide row with a column per setting.
+Planetarium has a single user, so a fixed one-row table would add nothing.
