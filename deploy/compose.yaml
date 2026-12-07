@@ -1,0 +1,89 @@
+# FoundryVTT Planetarium: base stack.
+# Starts Planetarium and the services it needs. Planetarium itself then creates,
+# changes and removes the Foundry instances (and cloudflared) through the Docker API.
+# This file is never changed by Planetarium. See deploy/README.md.
+#
+#   cp .env.example .env    # then change the passwords
+#   docker compose up -d --build
+
+name: planetarium
+
+services:
+  planetarium:
+    image: ghcr.io/rydendevelopment/foundryvtt-planetarium:${PLANETARIUM_TAG:-latest}
+    build:
+      context: ..
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      docker-proxy:
+        condition: service_started
+    environment:
+      TZ: ${TZ:-UTC}
+      Storage__Provider: ${STORAGE_PROVIDER:-MySql}
+      Storage__QueryMode: ${STORAGE_QUERYMODE:-RawSql}
+      ConnectionStrings__MySql: server=mysql;port=3306;database=${MYSQL_DATABASE:-planetarium};user=${MYSQL_USER:-planetarium};password=${MYSQL_PASSWORD}
+      # Docker API, through the socket proxy (never the raw socket).
+      DOCKER_HOST: tcp://docker-proxy:2375
+      Planetarium__DataRoot: ${PLANETARIUM_DATA_ROOT:-/srv/planetarium}
+    ports:
+      - "${PLANETARIUM_PORT:-127.0.0.1:8080}:8080"
+    volumes:
+      # Planetarium's own state (SQLite database later).
+      - planetarium-data:/app/data
+      # Same path inside and outside: see PLANETARIUM_DATA_ROOT in .env.example.
+      - ${PLANETARIUM_DATA_ROOT:-/srv/planetarium}:${PLANETARIUM_DATA_ROOT:-/srv/planetarium}
+    networks: [backend, admin, foundry]
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-planetarium}
+      MYSQL_USER: ${MYSQL_USER:-planetarium}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+
+  # Limited Docker API access for Planetarium. Only the API sections listed here are
+  # allowed. Creating Foundry containers needs CONTAINERS, IMAGES, NETWORKS, VOLUMES
+  # and POST; that still lets Planetarium start any image, so keep the Planetarium UI
+  # private (127.0.0.1 or behind Cloudflare Access).
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:3.4
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      NETWORKS: 1
+      VOLUMES: 1
+      INFO: 1
+      EVENTS: 1
+      POST: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [admin]
+
+networks:
+  # Planetarium <-> MySQL. No internet access.
+  backend:
+    internal: true
+  # Planetarium <-> Docker socket proxy only. No internet access.
+  admin:
+    internal: true
+  # Planetarium <-> Foundry instances (and cloudflared). Planetarium attaches the
+  # containers it creates to this network by name.
+  foundry:
+    name: foundry
+
+volumes:
+  planetarium-data:
+  mysql-data:
