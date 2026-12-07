@@ -122,3 +122,9 @@ to it. Deleting an instance never deletes its licence or secrets.
 | Instance → Jobs | one-to-many | `CASCADE`: the instance's job history is removed with it |
 | Instance → Events | one-to-many; an event may have no instance (nullable) | `SET NULL`: the admin log is kept |
 | Instance → Launch world | an instance launches at most one of its own worlds (nullable) | `SET NULL` when that world is deleted: no launch world until one is picked |
+
+### Backups
+
+| Relationship | Cardinality | On delete of the parent |
+|---|---|---|
+| Backup → Instance / World | a backup is of a whole instance or of one world (nullable) | `SET NULL`: backups outlive the instance or world they came from, so they can still be restored |
