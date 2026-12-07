@@ -11,6 +11,9 @@
   - Minimal Blazor shell: home page shows provider, query mode and database status.
   - Dockerfile and `compose.dev.yaml` (MySQL 8.4, optional `app` profile).
   - Docs: CLAUDE.md, docs/BRIEF.md, docs/COURSE-NOTES.md, docs/sql schema scripts, REFLECTION.md template.
+- README rewritten as a project description (audience, v1 features, glossary, disclaimers incl. AI disclaimer).
+- INSTALLATION.md: requirements, Docker and from-source setup, configuration reference, database, tests, troubleshooting.
+  The SQLite `docker run` example was verified against the built image.
 - Verified on MySQL:
   - App connects and migrates in both RawSql and Linq mode (`dotnet run`).
   - Image builds; `docker compose -f compose.dev.yaml --profile app up -d --build` serves http://localhost:8080 and connects.
@@ -36,3 +39,5 @@ Pick the next increment (start a new `feature/<name>` branch from `develop`), e.
 - No HTTPS redirection in the app: TLS ends at the Cloudflare Tunnel.
 - `IInstanceController` lives in Core; the Docker project is added when Docker control is built.
 - Repo home: `RydenDevelopment/foundryvtt-planetarium` (not created yet).
+- README lists v1 (MVP) features only, marked as in development; later features get one short "Coming later" paragraph until built.
+- When a feature ships or setup changes, update README features and INSTALLATION.md in the same branch.
