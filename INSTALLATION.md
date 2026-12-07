@@ -52,70 +52,52 @@ Planetarium never edits the compose file. Instances it creates are ordinary cont
 
 ## Requirements
 
-| What | Version | Needed for |
-|---|---|---|
-| [Docker](https://docs.docker.com/get-docker/) with Docker Compose v2 | recent | Everything |
-| Git | any | Getting the code |
-| [.NET SDK](https://dotnet.microsoft.com/download) | 10.0 | Development and tests only |
+[Docker](https://docs.docker.com/get-docker/) with Docker Compose v2. That's all.
 
 The base stack is meant for a Linux server. Docker Desktop on Windows or macOS works for trying it out.
 
 ## Install
 
-1. Get the code:
+> **Not yet:** the Planetarium image is not published on ghcr.io yet, so these steps start working
+> with the first release. Until then, [run it from source](#run-the-base-stack-from-source).
 
-   ```bash
-   git clone https://github.com/RydenDevelopment/foundryvtt-planetarium.git
-   cd foundryvtt-planetarium/deploy
-   ```
+Download the compose file into an empty folder and start it:
 
-2. Create `deploy/.env` and change both MySQL passwords:
+```bash
+mkdir planetarium && cd planetarium
+curl -fsSLO https://raw.githubusercontent.com/RydenDevelopment/foundryvtt-planetarium/main/deploy/compose.yaml
+docker compose up -d
+```
+```powershell
+mkdir planetarium; cd planetarium
+Invoke-WebRequest https://raw.githubusercontent.com/RydenDevelopment/foundryvtt-planetarium/main/deploy/compose.yaml -OutFile compose.yaml
+docker compose up -d
+```
 
-   ```bash
-   cp .env.example .env              # Linux / macOS
-   Copy-Item .env.example .env       # Windows PowerShell
-   ```
+Open <http://localhost:8080>. Docker pulls the images, Planetarium creates its database tables, and
+the home page says **Connected**. Everything else is set up in Planetarium.
 
-   The variables are listed under [Configuration](#base-stack-env-deployenv).
-
-3. Create the data folder (`PLANETARIUM_DATA_ROOT`, default `/srv/planetarium`). This is where
-   Planetarium will keep instance data, secrets and backups:
-
-   ```bash
-   sudo mkdir -p /srv/planetarium
-   ```
-
-   > Folder ownership is not settled yet: Planetarium runs as UID 1654 and Foundry as UID 1000.
-   > It will be documented here when Planetarium starts writing to this folder.
-
-4. Start the stack. Until images are published on ghcr.io, `--build` builds Planetarium from this repository:
-
-   ```bash
-   docker compose up -d --build
-   ```
-
-5. Open <http://localhost:8080>. The home page should say **Connected**.
-
-Planetarium waits until MySQL is healthy and creates its tables on first start.
+Every setting has a default, so no `.env` file is needed. To change one (port, time zone, database
+password), see [Optional settings](#optional-settings-env).
 
 ## Manage Planetarium
 
-Run these in `deploy/`.
+Run these in the folder with `compose.yaml`.
 
 | Task | Command |
 |---|---|
 | Status | `docker compose ps` |
 | Logs | `docker compose logs -f planetarium` |
+| Update | `docker compose pull && docker compose up -d` |
 | Stop | `docker compose down` |
-| Update | `git pull`, then `docker compose up -d --build` (later: `docker compose pull && docker compose up -d`) |
 | Remove everything, including the database | `docker compose down -v` |
 
 `down` stops only the base stack. Foundry containers that Planetarium created are not part of it
 and keep running; stop them from Planetarium.
 
 The web UI is published on `127.0.0.1:8080` only. Keep it private: through the Docker API it can
-start containers on your host. To reach it from another machine, use an SSH tunnel or put it behind
-Cloudflare Access, rather than publishing the port on all interfaces.
+start containers on your host. To reach it from another machine, use your LAN (`PLANETARIUM_PORT=8080`),
+an SSH tunnel or Cloudflare Access, never a port open to the internet.
 
 ## Foundry instances
 
@@ -142,6 +124,24 @@ Planetarium then pulls and starts `cloudflared` on the `foundry` network. Until 
 can run `cloudflared` by hand (see its README).
 
 ## Development
+
+Needs Git and the [.NET SDK](https://dotnet.microsoft.com/download) 10.0 as well.
+
+```bash
+git clone https://github.com/RydenDevelopment/foundryvtt-planetarium.git
+cd foundryvtt-planetarium
+```
+
+### Run the base stack from source
+
+Builds the Planetarium image from your checkout instead of pulling it:
+
+```bash
+cd deploy
+docker compose -f compose.yaml -f compose.build.yaml up -d --build
+```
+
+### Run the app on your machine
 
 For working on Planetarium itself. MySQL runs in Docker from `compose.dev.yaml` in the repository root.
 
@@ -172,7 +172,7 @@ To run the app as a container next to the development MySQL instead, add the `ap
 `docker compose -f compose.dev.yaml --profile app up -d --build` (also on <http://localhost:8080>,
 so don't run it together with the base stack).
 
-### Without MySQL
+#### Without MySQL
 
 Use SQLite. The database file is created in `src/Planetarium.Web/data/`.
 
@@ -187,8 +187,7 @@ $env:Storage__Provider = "Sqlite"; dotnet run --project src/Planetarium.Web   # 
 
 Settings come from `src/Planetarium.Web/appsettings.json`, then `appsettings.<Environment>.json`,
 then environment variables. In environment variables, `:` becomes `__` (two underscores),
-for example `Storage:Provider` is set with `Storage__Provider`. The base stack sets them for you
-from `deploy/.env`.
+for example `Storage:Provider` is set with `Storage__Provider`. The base stack sets them for you.
 
 ### App settings
 
@@ -199,7 +198,6 @@ from `deploy/.env`.
 | `Storage:MigrateOnStartup` | `true`, `false` | `true` | Create or update the database tables when the app starts |
 | `ConnectionStrings:MySql` | connection string | empty (set in Development) | Used when the provider is `MySql` |
 | `ConnectionStrings:Sqlite` | connection string | `Data Source=data/planetarium.db` | Used when the provider is `Sqlite` |
-| `Planetarium:DataRoot` | host path | `/srv/planetarium` in the base stack | Folder for instance data, secrets and backups *(used once instances are managed)* |
 | `DOCKER_HOST` | Docker endpoint | `tcp://docker-proxy:2375` in the base stack | Where Planetarium reaches the Docker API |
 
 These are read once at startup. Restart Planetarium after changing them.
@@ -213,20 +211,20 @@ server=localhost;port=3306;database=planetarium;user=planetarium;password=YOUR_P
 > MySQL and the `RawSql` mode are there for a course the author is taking. SQLite with LINQ
 > will become the default afterwards, and the MySQL option may be removed.
 
-### Base stack `.env` (`deploy/.env`)
+### Optional settings (`.env`)
+
+Put a `.env` file next to `compose.yaml` to change a default
+([example](deploy/.env.example)), then run `docker compose up -d` again.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PLANETARIUM_TAG` | `latest` | Planetarium image tag on ghcr.io |
-| `PLANETARIUM_PORT` | `127.0.0.1:8080` | Where the web UI is published. Keep it on `127.0.0.1` or a LAN address. |
-| `PLANETARIUM_DATA_ROOT` | `/srv/planetarium` | Host folder Planetarium manages. Mounted at the **same path** in the container, because Planetarium passes these paths to Docker. |
-| `TZ` | `UTC` | Time zone |
-| `STORAGE_PROVIDER` | `MySql` | Passed as `Storage__Provider` |
+| `PLANETARIUM_TAG` | `latest` | Planetarium image tag on ghcr.io, e.g. `0.1.0` to pin a version |
+| `PLANETARIUM_PORT` | `127.0.0.1:8080` | Where the web UI is published. `8080` opens it to your LAN. Never open it to the internet. |
+| `TZ` | `UTC` | Time zone, e.g. `Europe/Stockholm` |
+| `MYSQL_PASSWORD` | `planetarium` | Database password. MySQL is only reachable inside the stack, so the default is acceptable; set your own before the **first** start. |
 | `STORAGE_QUERYMODE` | `RawSql` | Passed as `Storage__QueryMode` |
-| `MYSQL_ROOT_PASSWORD` | none (required) | MySQL root password |
-| `MYSQL_DATABASE` | `planetarium` | Database name |
-| `MYSQL_USER` | `planetarium` | Database user for Planetarium |
-| `MYSQL_PASSWORD` | none (required) | Password for that user |
+
+MySQL generates its own random root password; Planetarium doesn't need it.
 
 ### Development `.env` (repository root)
 
@@ -240,7 +238,7 @@ server=localhost;port=3306;database=planetarium;user=planetarium;password=YOUR_P
 | `STORAGE_PROVIDER` | `MySql` | Passed to the `app` profile container as `Storage__Provider` |
 | `STORAGE_QUERYMODE` | `RawSql` | Passed to the `app` profile container as `Storage__QueryMode` |
 
-Both `.env` files hold secrets. They are ignored by Git; never commit them.
+`.env` files can hold secrets. They are ignored by Git; never commit them.
 
 MySQL reads the passwords only when it creates its data volume. To change them later, change
 them in MySQL as well, or remove the volume (`down -v`, which deletes the data).
@@ -267,7 +265,7 @@ Planetarium creates and updates its own tables when it starts (`Storage:MigrateO
 To look at the development data, connect any MySQL client (MySQL Workbench, DBeaver, the `mysql`
 command) to `127.0.0.1:3306`, database `planetarium`, with the user and password from `.env`.
 The base stack's MySQL is not published on the host; use
-`docker compose exec mysql mysql -u planetarium -p planetarium` in `deploy/`.
+`docker compose exec mysql mysql -u planetarium -p planetarium` in its folder.
 [docs/COURSE-NOTES.md](docs/COURSE-NOTES.md) explains where each SQL query is and how to run it
 by hand. The full schema is in [docs/sql/](docs/sql/).
 
@@ -304,7 +302,6 @@ $env:PLANETARIUM_TEST_MYSQL = "server=localhost;port=3306;user=root;password=YOU
 |---|---|
 | Home page says **Not connected** | Check MySQL is running (`docker compose ps`) and that the password in the connection string matches `MYSQL_PASSWORD`. |
 | App stops at startup with a database error | Same as above: with `MigrateOnStartup` on, Planetarium needs the database at startup. |
-| `Set MYSQL_PASSWORD in .env` | You started the base stack without `deploy/.env`. Create it (Install, step 2). |
 | `port is already allocated` for 8080 | Something else uses 8080, e.g. the `app` profile of `compose.dev.yaml`. Stop it, or set `PLANETARIUM_PORT=127.0.0.1:8081`. |
 | `port is already allocated` for 3306 | Another MySQL is running. Set `MYSQL_PORT=3307` in the root `.env` and use `port=3307` in the connection string. |
 | Test stack: `network foundry declared as external, but could not be found` | Start the base stack first, or run `docker network create foundry`. |
