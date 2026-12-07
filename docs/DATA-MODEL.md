@@ -28,5 +28,13 @@ Follows from this: `worlds.is_active` (the running world) is removed.
 
 A small `worlds` table is kept as a **reference table**. It links Planetarium's own data (for example a
 backup schedule) to a specific world on a specific instance, so other tables can point at it with a
-foreign key. It holds only what Planetarium needs to identify the world: the instance it belongs to and
-Foundry's world id. Title, game system, size and similar details are read live from Foundry.
+foreign key.
+
+- **Contents:** a bare-bones row per world that exists on an instance: the instance it belongs to,
+  Foundry's world id and the world's name. These rarely change, so the row rarely needs updating.
+  Everything else (game system, size, last played) is read live from Foundry.
+- **Kept up to date by scanning:** every scan of an instance adds rows for new worlds and updates names.
+- A row means the world **exists** on the instance, not that it is running; which world is running is read live.
+
+This refines the rule in step 1: stable identifying data from Foundry (ids and names) may be stored so
+Planetarium's own data can refer to it; data that changes often is always read live.
