@@ -120,5 +120,10 @@ You need your own Foundry VTT licence for every server that players use at the s
 
 ### AI disclaimer
 
-Parts of this project, including code and documentation, were written with the help of AI tools
-(Claude by Anthropic). All AI-assisted work is reviewed, tested and maintained by the project author.
+This project is developed with [Claude Code](https://claude.com/claude-code), Anthropic's
+AI coding assistant, used for writing code and documentation and for researching the Foundry API.
+
+The project is designed, directed and maintained by its author, a developer with 5+ years of
+development experience. The author decides the architecture and scope, and reviews, tests and
+verifies all AI-assisted code before it is merged. Every change goes through the same process:
+a feature branch, automated tests, and a manual review of the result.
