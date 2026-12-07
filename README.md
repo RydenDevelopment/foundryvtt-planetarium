@@ -5,3 +5,7 @@ A self-hosted tool to monitor, clone and back up multiple [Foundry Virtual Table
 > **Unofficial.** This project is not affiliated with or endorsed by Foundry Gaming LLC.
 
 Status: early development. See [PROGRESS.md](PROGRESS.md).
+
+Repository: [RydenDevelopment/foundryvtt-planetarium](https://github.com/RydenDevelopment/foundryvtt-planetarium)
+
+

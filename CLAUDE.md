@@ -1,0 +1,50 @@
+# CLAUDE.md
+
+FoundryVTT Planetarium: a self-hosted tool to monitor, clone and back up Foundry VTT instances.
+Full scope: [docs/BRIEF.md](docs/BRIEF.md). Current state and next step: [PROGRESS.md](PROGRESS.md).
+
+## Start of every session
+Read this file, `docs/BRIEF.md` and `PROGRESS.md`, then continue from "Next step" in PROGRESS.md.
+
+## How we work
+- Build in small increments: skeleton first, then one feature at a time. Don't run ahead.
+- Git Flow: `main` (releases), `develop` (integration), work on `feature/<name>` branched from `develop`.
+  The git-flow CLI is not installed; branches are made with plain git, `gitflow.*` config is set.
+- Small commits after each finished step. No Claude co-author or "Generated with" lines.
+- Keep PROGRESS.md current (done, in progress, exact next step, decisions).
+- Before anything risky (migrations, real instance data): write plan, state and backup location to PROGRESS.md first.
+- "wrap up" = finish or safely stop the step, commit, update PROGRESS.md, stop.
+- Destructive commands need approval; show `sudo` commands for the user to run.
+- Foundry API questions: check the installed version's `resources/app/` source and the official API docs.
+- GitHub home: `RydenDevelopment/foundryvtt-planetarium` (not created yet; ask before creating or pushing).
+
+## Stack
+- .NET 10, Blazor Web App (Interactive Server), EF Core 10, xUnit.
+- MySQL via Oracle's `MySql.EntityFrameworkCore` (Pomelo has no EF Core 10 release); SQLite via `Microsoft.EntityFrameworkCore.Sqlite`.
+
+## Layout
+- `src/Planetarium.Core`: domain (`Instance`, `World`), repository interfaces, `IInstanceController`. No dependencies.
+- `src/Planetarium.Data`: EF Core contexts, migrations, repositories, `AddPlanetariumData()`.
+- `src/Planetarium.Web`: Blazor UI.
+- `tests/Planetarium.Data.Tests`: repository tests, run against both query modes on in-memory SQLite.
+- Code uses plain names (`Instance`, `World`); themed terms (System, Atlas, Orbit, Eclipse) are UI-only.
+
+## Storage (temporary course constraint)
+A course requires MySQL and hand-written SQL. After the course: drop `QueryMode.RawSql` and switch to SQLite.
+- `Storage:Provider` = `MySql` | `Sqlite`; `Storage:QueryMode` = `RawSql` | `Linq`. Read once at startup.
+- Raw SQL lives only in `src/Planetarium.Data/Repositories/RawSql/*Queries.cs` as C# raw string literals.
+  Rules: `@PascalCase` parameters, a `// SET @Param = ...;` comment above each query, snake_case
+  identifiers, no backticks, and SQL that runs on both MySQL and SQLite. Provider-specific SQL goes in `ISqlDialect`.
+- Every repository change needs both implementations (RawSql + Linq); the shared tests in
+  `RepositoryTestBase` must pass for both.
+- Schema changes: edit `PlanetariumDbContext`, then add a migration for each provider:
+  ```
+  dotnet ef migrations add <Name> --project src/Planetarium.Data --context MySqlPlanetariumDbContext --output-dir Migrations/MySql
+  dotnet ef migrations add <Name> --project src/Planetarium.Data --context SqlitePlanetariumDbContext --output-dir Migrations/Sqlite
+  ```
+  and refresh `docs/sql/*-schema.sql` with `dotnet ef migrations script`.
+
+## Commands
+- Build: `dotnet build`  Test: `dotnet test`
+- MySQL for dev: copy `.env.example` to `.env`, then `docker compose -f compose.dev.yaml up -d`
+- Run: `dotnet run --project src/Planetarium.Web` (http://localhost:5119). Without MySQL: set `Storage__Provider=Sqlite`.
