@@ -8,9 +8,11 @@ Read this file, `docs/BRIEF.md` and `PROGRESS.md`, then continue from "Next step
 
 ## How we work
 - Build in small increments: skeleton first, then one feature at a time. Don't run ahead.
+- Branches, commits and PRs: follow [CONTRIBUTING.md](CONTRIBUTING.md) (Git Flow, small logical
+  commits, Conventional Commits, PRs into `develop` that the user merges).
 - Git Flow: `main` (releases), `develop` (integration), work on `feature/<name>` branched from `develop`.
   The git-flow CLI is not installed; branches are made with plain git, `gitflow.*` config is set.
-- Small commits after each finished step. No Claude co-author or "Generated with" lines.
+- Commit each logical step as it is done. No Claude co-author or "Generated with" lines.
 - Keep PROGRESS.md current (done, in progress, exact next step, decisions).
 - Keep README.md (features) and INSTALLATION.md (setup, config) in step with the code.
 - Before anything risky (migrations, real instance data): write plan, state and backup location to PROGRESS.md first.

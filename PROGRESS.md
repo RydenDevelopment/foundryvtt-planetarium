@@ -40,5 +40,7 @@ Pick the next increment (start a new `feature/<name>` branch from `develop`), e.
 - `IInstanceController` lives in Core; the Docker project is added when Docker control is built.
 - Repo home: https://github.com/RydenDevelopment/foundryvtt-planetarium, public, created 2026-12-07. Default branch `develop`; `main` gets the first release.
 - License: MIT (2026-12-07). Chosen so future paid modules can stay closed-source next to an open core.
+- Workflow (2026-12-07): small logical commits with Conventional Commits, every branch into `develop` through a PR
+  with merge commits; the user merges. Written down in CONTRIBUTING.md and in the global ~/.claude/CLAUDE.md.
 - README lists v1 (MVP) features only, marked as in development; later features get one short "Coming later" paragraph until built.
 - When a feature ships or setup changes, update README features and INSTALLATION.md in the same branch.
