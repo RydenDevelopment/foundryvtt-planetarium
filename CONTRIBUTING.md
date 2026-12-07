@@ -163,3 +163,7 @@ Commits before December 2026 use plain messages; the convention applies from the
 - Versions follow [Semantic Versioning](https://semver.org/). `0.x` until the MVP is complete; v1.0.0 is the first full release.
 - Steps: create `release/x.y.z` from `develop` → PR into `main` → tag `vX.Y.Z` on `main` →
   merge `main` back into `develop`.
+- Pushing the tag runs [publish-image](.github/workflows/publish-image.yml), which builds the image
+  for `linux/amd64` and `linux/arm64` and publishes `ghcr.io/rydendevelopment/foundryvtt-planetarium`
+  as `X.Y.Z`, `X.Y` and `latest` (pre-release tags like `v1.0.0-rc.1` don't move `latest`).
+  The workflow can also be run by hand from the Actions tab; that publishes a `sha-<commit>` tag only.
