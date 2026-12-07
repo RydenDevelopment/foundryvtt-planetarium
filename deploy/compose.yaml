@@ -1,0 +1,92 @@
+# FoundryVTT Planetarium: base stack.
+# The only file you need. Download it to an empty folder and run:
+#
+#   docker compose up -d
+#
+# then open http://localhost:8080. Everything else (Foundry credentials, instances,
+# Cloudflare Tunnel) is set up in Planetarium. Planetarium creates, changes and removes
+# the Foundry containers (and cloudflared) itself through the Docker API; it never
+# changes this file.
+#
+# Optional: a .env file next to this one overrides the defaults below (see .env.example).
+# To build Planetarium from source instead of pulling it, see compose.build.yaml.
+
+name: planetarium
+
+services:
+  planetarium:
+    image: ghcr.io/rydendevelopment/foundryvtt-planetarium:${PLANETARIUM_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      docker-proxy:
+        condition: service_started
+    environment:
+      TZ: ${TZ:-UTC}
+      Storage__Provider: MySql
+      Storage__QueryMode: ${STORAGE_QUERYMODE:-RawSql}
+      ConnectionStrings__MySql: server=mysql;port=3306;database=planetarium;user=planetarium;password=${MYSQL_PASSWORD:-planetarium}
+      # Docker API, through the socket proxy (never the raw socket).
+      DOCKER_HOST: tcp://docker-proxy:2375
+    ports:
+      # Local only. To open it to your LAN, set PLANETARIUM_PORT=8080 in .env.
+      - "${PLANETARIUM_PORT:-127.0.0.1:8080}:8080"
+    volumes:
+      # Planetarium's own state. Foundry instances get their own volumes.
+      - planetarium-data:/app/data
+    networks: [backend, admin, foundry]
+
+  # Planetarium's database. Only reachable from Planetarium on the internal backend
+  # network and never published.
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: planetarium
+      MYSQL_USER: planetarium
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-planetarium}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --protocol=tcp -u planetarium -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [backend]
+
+  # Limited Docker API access for Planetarium. Only the API sections listed here are
+  # allowed. Creating Foundry containers needs CONTAINERS, IMAGES, NETWORKS, VOLUMES
+  # and POST; that still lets Planetarium start any image, so keep the Planetarium UI
+  # private (127.0.0.1, your LAN, or behind Cloudflare Access).
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:3.4
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      NETWORKS: 1
+      VOLUMES: 1
+      INFO: 1
+      EVENTS: 1
+      POST: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [admin]
+
+networks:
+  # Planetarium <-> MySQL. No internet access.
+  backend:
+    internal: true
+  # Planetarium <-> Docker socket proxy only. No internet access.
+  admin:
+    internal: true
+  # Planetarium <-> Foundry instances (and cloudflared). Planetarium attaches the
+  # containers it creates to this network by name.
+  foundry:
+    name: foundry
+
+volumes:
+  planetarium-data:
+  mysql-data:

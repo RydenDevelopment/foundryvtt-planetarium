@@ -1,0 +1,44 @@
+# Local development stack.
+#   MySQL only:          docker compose -f compose.dev.yaml up -d
+#   MySQL + Planetarium: docker compose -f compose.dev.yaml --profile app up -d --build
+# Values come from .env (copy .env.example).
+
+name: planetarium-dev
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-planetarium}
+      MYSQL_USER: ${MYSQL_USER:-planetarium}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --protocol=tcp -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  planetarium:
+    profiles: ["app"]
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      Storage__Provider: ${STORAGE_PROVIDER:-MySql}
+      Storage__QueryMode: ${STORAGE_QUERYMODE:-RawSql}
+      ConnectionStrings__MySql: server=mysql;port=3306;database=${MYSQL_DATABASE:-planetarium};user=${MYSQL_USER:-planetarium};password=${MYSQL_PASSWORD}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - planetarium-data:/app/data
+
+volumes:
+  mysql-data:
+  planetarium-data:

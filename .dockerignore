@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+**/data/
+**/.vs/
+**/.idea/
+.git/
+.claude/
+.env
+tests/
+docs/
+*.md
+
+# Foundry stack: holds local secrets, never part of the image build
+deploy/

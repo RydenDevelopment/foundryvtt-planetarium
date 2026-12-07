@@ -1,0 +1,110 @@
+# Installation
+
+- [Quick setup](#quick-setup): running in a few minutes with the default settings.
+- [Custom setup](#custom-setup): port, version and time zone.
+- [Troubleshooting](#troubleshooting)
+
+Building from source and running the tests are covered in [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
+
+> **Early preview.** Version 0.1 installs and runs Planetarium, but it can't manage Foundry servers yet.
+> See the [releases](https://github.com/RydenDevelopment/foundryvtt-planetarium/releases) for what each version adds.
+
+## Quick setup
+
+You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose. A Linux server is
+recommended. Docker Desktop on Windows or macOS works too.
+
+**1. Download the compose file** into a new, empty folder:
+
+```bash
+mkdir planetarium && cd planetarium
+curl -fsSLO https://raw.githubusercontent.com/RydenDevelopment/foundryvtt-planetarium/main/deploy/compose.yaml
+```
+```powershell
+mkdir planetarium; cd planetarium
+Invoke-WebRequest https://raw.githubusercontent.com/RydenDevelopment/foundryvtt-planetarium/main/deploy/compose.yaml -OutFile compose.yaml
+```
+
+**2. Start Planetarium:**
+
+```bash
+docker compose up -d
+```
+
+Docker downloads the images and starts them. The first start takes a minute.
+
+**3. Open <http://localhost:8080>.** The home page says **Connected** when everything is running.
+
+From here on, everything is set up in Planetarium itself.
+
+### Everyday commands
+
+Run these in the folder with `compose.yaml`:
+
+| To | Run |
+|---|---|
+| See what's running | `docker compose ps` |
+| Read the logs | `docker compose logs -f planetarium` |
+| Update to the latest version | `docker compose pull && docker compose up -d` |
+| Stop Planetarium | `docker compose down` |
+| Remove Planetarium and its database | `docker compose down -v` |
+
+Stopping Planetarium does not stop your Foundry servers. They keep running on their own.
+
+## Custom setup
+
+### Settings
+
+To change a default, create a file called `.env` next to `compose.yaml`
+([example](deploy/.env.example)) and run `docker compose up -d` again.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `PLANETARIUM_PORT` | `127.0.0.1:8080` | Where the web interface is available. The default only allows this computer. |
+| `PLANETARIUM_TAG` | `latest` | Planetarium version to run, e.g. `0.1.0` |
+| `TZ` | `UTC` | Time zone, e.g. `Europe/Stockholm` |
+
+Example `.env`:
+
+```
+PLANETARIUM_PORT=8080
+TZ=Europe/Stockholm
+```
+
+### Open the web interface to your network
+
+By default only the computer running Planetarium can open it. To reach it from other computers on
+your network, set `PLANETARIUM_PORT=8080` and open `http://<server-address>:8080`.
+
+Never make the web interface reachable from the internet: it controls Docker on your server. To use
+it from elsewhere, connect through a VPN or an SSH tunnel, or protect it with Cloudflare Access.
+
+### Remote access for players
+
+Players reach your Foundry servers through a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/),
+so you don't need to open any ports on your router. You turn it on in Planetarium's settings with a
+tunnel token from your Cloudflare account. *(Coming soon.)*
+
+### What gets installed
+
+| Container | Purpose |
+|---|---|
+| `planetarium` | The web interface |
+| `mysql` | Planetarium's database |
+| `docker-proxy` | Gives Planetarium access to the parts of Docker it needs, and nothing else |
+
+Planetarium creates one container per Foundry server (using the
+[felddy/foundryvtt](https://github.com/felddy/foundryvtt-docker) image), and a `cloudflared`
+container if you turn on the tunnel. They are connected through a Docker network called `foundry`.
+
+Data is kept in Docker volumes: Planetarium's own, and one per Foundry server.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| The page doesn't load | Check that all three containers are running: `docker compose ps`. Then read the logs: `docker compose logs planetarium`. |
+| Home page says **Not connected** | The database isn't reachable. Check that `docker compose ps` shows `mysql` as healthy, and read its logs: `docker compose logs mysql`. |
+| `port is already allocated` | Something else is using port 8080. Set another port, e.g. `PLANETARIUM_PORT=127.0.0.1:8081`. |
+| `manifest unknown` when pulling | The version in `PLANETARIUM_TAG` doesn't exist. Use one from the [releases](https://github.com/RydenDevelopment/foundryvtt-planetarium/releases), or remove the setting to get the latest. |
+| Changed settings have no effect | Run `docker compose up -d` after editing `.env`. |

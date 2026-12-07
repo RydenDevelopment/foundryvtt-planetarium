@@ -1,0 +1,74 @@
+# FoundryVTT Planetarium: Foundry VTT TEST stack (hand-written).
+# For testing Planetarium against real Foundry instances. In normal use Planetarium
+# creates instances itself through the Docker API (see deploy/README.md).
+# One service per Foundry instance (System), each with its own data volume,
+# secrets file and licence. See deploy/testing/README.md.
+#
+# No ports are published here: in production, Cloudflare Tunnel reaches each
+# instance at http://<service>:30000 on the internal network. For local testing
+# add compose.local.yaml, which publishes ports on 127.0.0.1.
+
+name: foundry
+
+# Settings shared by every Foundry instance.
+x-foundry: &foundry
+  image: felddy/foundryvtt:${FOUNDRY_IMAGE_TAG:-14.371}
+  restart: unless-stopped
+  networks: [foundry]
+  environment: &foundry-env
+    TZ: ${TZ:-UTC}
+    # Behind Cloudflare: browsers connect over HTTPS on 443.
+    FOUNDRY_PROXY_SSL: "true"
+    FOUNDRY_PROXY_PORT: "443"
+    # Answer the telemetry prompt up front, so it isn't asked on every launch.
+    FOUNDRY_TELEMETRY: "false"
+    # Keep only the current Foundry download in the cache (inside /data).
+    CONTAINER_CACHE_SIZE: "1"
+
+services:
+  dev:
+    <<: *foundry
+    # Stable hostname: Foundry binds the licence to it.
+    hostname: foundry-dev
+    environment:
+      <<: *foundry-env
+      FOUNDRY_HOSTNAME: ${DEV_HOSTNAME:-dev.example.com}
+    env_file:
+      - path: instances/dev.env
+        required: false
+    volumes:
+      - dev-data:/data
+    secrets:
+      - source: dev-config
+        target: config.json
+
+  # To add an instance (e.g. "strahd"): copy the "dev" service, rename it and its
+  # hostname, volume (strahd-data), secret (strahd-config -> secrets/strahd.json),
+  # env file (instances/strahd.env) and hostname variable (STRAHD_HOSTNAME in .env).
+  # Use a different licence key for each instance players use at the same time.
+
+  # Cloudflare Tunnel connector. Start with: docker compose --profile tunnel up -d
+  # In the Cloudflare dashboard, point each public hostname at http://<service>:30000
+  # (e.g. dev.example.com -> http://dev:30000).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    networks: [foundry]
+
+networks:
+  foundry:
+    # Created by the base stack (deploy/compose.yaml). Start that first, or run:
+    #   docker network create foundry
+    external: true
+    name: foundry
+
+volumes:
+  dev-data:
+
+secrets:
+  dev-config:
+    file: secrets/dev.json
