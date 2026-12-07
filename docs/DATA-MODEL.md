@@ -35,6 +35,12 @@ foreign key.
   Everything else (game system, size, last played) is read live from Foundry.
 - **Kept up to date by scanning:** every scan of an instance adds rows for new worlds and updates names.
 - A row means the world **exists** on the instance, not that it is running; which world is running is read live.
+- **Matching:** worlds are matched on instance + Foundry's world id, never on name. The id is the world's
+  folder name and can't be changed in Foundry (the field is disabled in Edit World); the title can.
+  Same id with a new title is a rename: the name is updated. A new id is a new world: a row is added.
+- **Archived worlds:** when a scan no longer finds a world, its row is not deleted but **archived**, so
+  data that refers to it (such as backups) is kept. The UI lists archived worlds in a collapsed section,
+  where a world can later be restored from a backup or deleted permanently.
 
 This refines the rule in step 1: stable identifying data from Foundry (ids and names) may be stored so
 Planetarium's own data can refer to it; data that changes often is always read live.
