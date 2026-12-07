@@ -30,6 +30,8 @@ Read this file, `docs/BRIEF.md` and `PROGRESS.md`, then continue from "Next step
 - `src/Planetarium.Data`: EF Core contexts, migrations, repositories, `AddPlanetariumData()`.
 - `src/Planetarium.Web`: Blazor UI.
 - `tests/Planetarium.Data.Tests`: repository tests, run against both query modes on in-memory SQLite.
+- `deploy/`: base stack (Planetarium, MySQL, docker-socket-proxy). Planetarium manages Foundry containers
+  through the Docker API and never edits compose files. `deploy/testing/`: hand-written Foundry test stack.
 - Code uses plain names (`Instance`, `World`); themed terms (System, Atlas, Orbit, Eclipse) are UI-only.
 
 ## Storage (temporary course constraint)
