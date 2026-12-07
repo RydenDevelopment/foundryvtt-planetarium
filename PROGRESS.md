@@ -39,5 +39,6 @@ Pick the next increment (start a new `feature/<name>` branch from `develop`), e.
 - No HTTPS redirection in the app: TLS ends at the Cloudflare Tunnel.
 - `IInstanceController` lives in Core; the Docker project is added when Docker control is built.
 - Repo home: https://github.com/RydenDevelopment/foundryvtt-planetarium, public, created 2026-12-07. Default branch `develop`; `main` gets the first release.
+- License: MIT (2026-12-07). Chosen so future paid modules can stay closed-source next to an open core.
 - README lists v1 (MVP) features only, marked as in development; later features get one short "Coming later" paragraph until built.
 - When a feature ships or setup changes, update README features and INSTALLATION.md in the same branch.

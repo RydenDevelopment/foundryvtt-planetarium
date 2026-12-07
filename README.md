@@ -110,7 +110,10 @@ See [INSTALLATION.md](INSTALLATION.md) for requirements, setup and configuration
 
 The project is in early development. Issues and ideas are welcome at
 [RydenDevelopment/foundryvtt-planetarium](https://github.com/RydenDevelopment/foundryvtt-planetarium).
-A licence will be added before the first release.
+
+## License
+
+FoundryVTT Planetarium is free and open source under the [MIT License](LICENSE).
 
 ## Disclaimer
 
