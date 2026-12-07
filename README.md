@@ -121,7 +121,7 @@ You need your own Foundry VTT licence for every server that players use at the s
 ### AI disclaimer
 
 This project is developed with [Claude Code](https://claude.com/claude-code), Anthropic's
-AI coding assistant, used for writing code and documentation and for researching the Foundry API.
+agentic coding tool, used for writing code and documentation and for researching the Foundry API.
 
 The project is designed, directed and maintained by its author, a developer with 5+ years of
 development experience. The author decides the architecture and scope, and reviews, tests and
