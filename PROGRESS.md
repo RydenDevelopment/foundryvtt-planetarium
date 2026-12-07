@@ -28,7 +28,11 @@
   network has no internet, Planetarium reaches the test instance at `http://dev:30000`.
 - Spike: creating a Foundry container through the Docker API (version tag, name/hostname, port, labels,
   secrets bind mount) works. Cleaned up afterwards.
-- INSTALLATION.md rewritten around the base stack; `deploy/README.md` explains its design.
+- One-file install: `deploy/compose.yaml` runs with no `.env` and no repo (all defaults, MySQL random root
+  password, TCP healthcheck). Verified from an empty folder: first start shows Connected without errors.
+  `compose.build.yaml` builds from source.
+- INSTALLATION.md is user-facing: Quick setup (download compose.yaml, `docker compose up -d`), then Custom
+  setup and Troubleshooting. Developer setup moved to CONTRIBUTING.md; `deploy/README.md` explains the design.
 - GitHub environment `foundry-integration` holds FOUNDRY_USERNAME, FOUNDRY_PASSWORD and
   FOUNDRY_LICENSE_KEY, with the user as required reviewer. Values not yet proven by a workflow run.
 
@@ -42,7 +46,8 @@
 2. Then pick the next increment, e.g.:
    - Instances view: list/add/edit Systems in the UI using the existing repositories.
    - `Planetarium.Docker` project with `DockerController` via docker-socket-proxy (`DOCKER_HOST`).
-     Settle data root ownership first (Planetarium UID 1654, Foundry UID 1000, folder created by root).
+     Each instance gets a named volume; decide how its config.json (credentials, licence) reaches it:
+     a small secrets volume written by a helper container, or environment variables.
    - Server migration (roadmap 1-4): inventory and full backup of the Linux server, then move one
      instance onto the new setup. Check its Foundry version first: 14.371 migrates older worlds.
    - Settings page: store Foundry credentials, pick a version from a list (e.g. the felddy image
@@ -73,5 +78,10 @@
 - Docker access only through tecnativa/docker-socket-proxy on an internal network. The UI stays private,
   because those permissions can still start any image.
 - The base stack owns the `foundry` network (fixed name); the test stack joins it as external.
-- The data root is bind-mounted at the same path inside Planetarium, since paths are handed to the Docker daemon.
+- Install must stay "download compose.yaml, `docker compose up -d`": no `.env`, no host folders, no repo.
+  So no shared host data folder (it needed a manual mkdir and clashed on ownership: Planetarium UID 1654,
+  Foundry UID 1000); instances use named volumes, backups run in helper containers.
+- The quick setup needs the published ghcr.io image, so image publishing is a prerequisite for real users.
+- INSTALLATION.md is written for users: facts on how to run it, quick setup first, no project reasoning.
+  Development setup lives in CONTRIBUTING.md; design reasoning in deploy/README.md and here.
 - Cloudflare Tunnel becomes a Planetarium setting (token), not a compose profile, once built.
