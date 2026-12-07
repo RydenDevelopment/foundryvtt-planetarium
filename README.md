@@ -108,7 +108,8 @@ See [INSTALLATION.md](INSTALLATION.md) for requirements, setup and configuration
 
 ## Contributing
 
-The project is in early development. Issues and ideas are welcome at
+The project is in early development. See [CONTRIBUTING.md](CONTRIBUTING.md) for how branches,
+commits and pull requests work. Issues and ideas are welcome at
 [RydenDevelopment/foundryvtt-planetarium](https://github.com/RydenDevelopment/foundryvtt-planetarium).
 
 ## License
