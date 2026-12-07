@@ -1,0 +1,13 @@
+# Local testing without Cloudflare: publishes each instance on 127.0.0.1 and
+# turns off the HTTPS proxy settings.
+#   docker compose -f compose.yaml -f compose.local.yaml up -d
+# Then open http://localhost:30000
+
+services:
+  dev:
+    ports:
+      - "127.0.0.1:30000:30000"
+    environment:
+      FOUNDRY_HOSTNAME: localhost
+      FOUNDRY_PROXY_SSL: "false"
+      FOUNDRY_PROXY_PORT: "30000"
