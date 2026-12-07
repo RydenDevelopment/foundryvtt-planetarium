@@ -113,3 +113,12 @@ Rows are **deleted for real** (no soft-delete flag).
 licences and secrets (licence keys, admin keys, credentials, tokens). Foreign keys that point at them use
 `ON DELETE RESTRICT`, so a licence or secret that is still in use can't be deleted until nothing refers
 to it. Deleting an instance never deletes its licence or secrets.
+
+### Instance → its children
+
+| Relationship | Cardinality | On delete of the parent |
+|---|---|---|
+| Instance → Worlds | one-to-many; a world always belongs to one instance | `CASCADE`: the world rows are removed with the instance |
+| Instance → Jobs | one-to-many | `CASCADE`: the instance's job history is removed with it |
+| Instance → Events | one-to-many; an event may have no instance (nullable) | `SET NULL`: the admin log is kept |
+| Instance → Launch world | an instance launches at most one of its own worlds (nullable) | `SET NULL` when that world is deleted: no launch world until one is picked |
