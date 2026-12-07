@@ -41,11 +41,6 @@ foreign key.
 - **Archived worlds:** when a scan no longer finds a world, its row is not deleted but **archived**, so
   data that refers to it (such as backups) is kept. The UI lists archived worlds in a collapsed section,
   where a world can later be restored from a backup or deleted permanently.
-  - A **boolean** holds the current status and is the source of truth.
-  - A **timestamp** holds when the world was last archived. It stays when the world is restored (ignored
-    while the boolean is false) and is overwritten the next time the world is archived.
-  - The two record different facts (status now, last archive time), so they are not duplicates.
-  - If a scan finds an archived world's id again, the same row is un-archived, keeping its history.
 
 This refines the rule in step 1: stable identifying data from Foundry (ids and names) may be stored so
 Planetarium's own data can refer to it; data that changes often is always read live.
