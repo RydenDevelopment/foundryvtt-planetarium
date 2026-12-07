@@ -12,6 +12,7 @@ Read this file, `docs/BRIEF.md` and `PROGRESS.md`, then continue from "Next step
   The git-flow CLI is not installed; branches are made with plain git, `gitflow.*` config is set.
 - Small commits after each finished step. No Claude co-author or "Generated with" lines.
 - Keep PROGRESS.md current (done, in progress, exact next step, decisions).
+- Keep README.md (features) and INSTALLATION.md (setup, config) in step with the code.
 - Before anything risky (migrations, real instance data): write plan, state and backup location to PROGRESS.md first.
 - "wrap up" = finish or safely stop the step, commit, update PROGRESS.md, stop.
 - Destructive commands need approval; show `sudo` commands for the user to run.
