@@ -55,7 +55,7 @@ Users download only `compose.yaml` and run `docker compose up -d`. So the file:
   is acceptable because MySQL is only on the internal `backend` network,
 - needs no host folders.
 
-`compose.build.yaml` adds the source build, for development and until the image is published.
+`compose.build.yaml` adds the source build, for development.
 
 ## Storage
 

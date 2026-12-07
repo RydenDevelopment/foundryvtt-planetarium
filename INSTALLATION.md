@@ -6,8 +6,8 @@
 
 Building from source and running the tests are covered in [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
 
-> **Early development.** The Planetarium image is published with the first release. Until then,
-> [build it from source](CONTRIBUTING.md#run-the-full-stack-from-source).
+> **Early preview.** Version 0.1 installs and runs Planetarium, but it can't manage Foundry servers yet.
+> See the [releases](https://github.com/RydenDevelopment/foundryvtt-planetarium/releases) for what each version adds.
 
 ## Quick setup
 
@@ -106,5 +106,5 @@ Data is kept in Docker volumes: Planetarium's own, and one per Foundry server.
 | The page doesn't load | Check that all three containers are running: `docker compose ps`. Then read the logs: `docker compose logs planetarium`. |
 | Home page says **Not connected** | The database isn't reachable. Check that `docker compose ps` shows `mysql` as healthy, and read its logs: `docker compose logs mysql`. |
 | `port is already allocated` | Something else is using port 8080. Set another port, e.g. `PLANETARIUM_PORT=127.0.0.1:8081`. |
-| `manifest unknown` or `denied` when pulling | The image isn't published yet. [Build it from source](CONTRIBUTING.md#run-the-full-stack-from-source). |
+| `manifest unknown` when pulling | The version in `PLANETARIUM_TAG` doesn't exist. Use one from the [releases](https://github.com/RydenDevelopment/foundryvtt-planetarium/releases), or remove the setting to get the latest. |
 | Changed settings have no effect | Run `docker compose up -d` after editing `.env`. |

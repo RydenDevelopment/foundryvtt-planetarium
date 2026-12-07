@@ -42,9 +42,9 @@
   amd64 image ran with SQLite (Connected, data owned by UID 1654).
 
 ## In progress
-- `feature/publish-image`: workflow and docs done; PR into `develop`. Then release 0.1.0: `release/0.1.0`
-  → PR into `main` → tag `v0.1.0` → first image. After the first push, make the ghcr.io package public
-  (org package settings), then drop the "image published with the first release" notes.
+- `feature/publish-image` merged (PR #3). Release 0.1.0: `release/0.1.0` (CHANGELOG, pre-release notes
+  replaced) in PR #4 into `main`. After merge: tag `v0.1.0` (publishes the first image), make the ghcr.io
+  package public, merge `main` back into `develop`.
 
 ## Next step
 1. Build structure, agreed order: (a) CI build pipeline (GitHub Actions, Linux + Windows, MySQL
