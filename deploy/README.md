@@ -1,7 +1,7 @@
 # Base stack
 
 The Docker Compose stack you install: Planetarium, its MySQL database and a Docker socket proxy.
-Installation steps are in [INSTALLATION.md](../INSTALLATION.md#install); this file explains the design.
+Installation steps are in [INSTALLATION.md](../INSTALLATION.md#quick-setup); this file explains the design.
 
 | Folder | What |
 |---|---|
