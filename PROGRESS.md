@@ -19,14 +19,27 @@
   - Image builds; `docker compose -f compose.dev.yaml --profile app up -d --build` serves http://localhost:8080 and connects.
   - The COURSE-NOTES workflow (run `SET` lines, paste the query) works in the mysql client.
 
+- Foundry stack in `deploy/` (felddy/foundryvtt:14.371): `dev` instance, per-instance secrets and
+  settings files, local override on 127.0.0.1:30000, optional `cloudflared` (profile `tunnel`).
+  Verified locally on 2026-12-07: login, download, install, licence key applied, server listening,
+  `/` redirects to the licence agreement (accepting it is the user's step).
+- GitHub environment `foundry-integration` holds FOUNDRY_USERNAME, FOUNDRY_PASSWORD and
+  FOUNDRY_LICENSE_KEY, with the user as required reviewer. Values not yet proven by a workflow run.
+
 ## In progress
-- Nothing.
+- `feature/foundry-compose`: Foundry stack done and verified locally; waiting for PR review.
 
 ## Next step
-Pick the next increment (start a new `feature/<name>` branch from `develop`), e.g.:
-- Instances view: list/add/edit Systems in the UI using the existing repositories.
-- `Planetarium.Docker` project with `DockerController` via docker-socket-proxy.
-- Server-side roadmap steps 1-4 (inventory, compose stack for the Foundry instances, dev instance, stopgap backups).
+1. Build structure, agreed order: (a) CI build pipeline (GitHub Actions, Linux + Windows, MySQL
+   service for the MySQL tests, plus a job that checks the `foundry-integration` secrets are set),
+   then (b) container image publishing to ghcr.io on release tags.
+2. Then pick the next increment, e.g.:
+   - Instances view: list/add/edit Systems in the UI using the existing repositories.
+   - `Planetarium.Docker` project with `DockerController` via docker-socket-proxy.
+   - Server migration (roadmap 1-4): inventory and full backup of the Linux server, then move one
+     instance into the `deploy/` stack. Check its Foundry version first: 14.371 migrates older worlds.
+   - Settings page: store Foundry credentials, pick a version from a list (e.g. the felddy image
+     tags on Docker Hub), direct download link as fallback.
 
 ## Decisions
 - EF Core only. Raw SQL mode runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`
@@ -39,6 +52,9 @@ Pick the next increment (start a new `feature/<name>` branch from `develop`), e.
 - No HTTPS redirection in the app: TLS ends at the Cloudflare Tunnel.
 - `IInstanceController` lives in Core; the Docker project is added when Docker control is built.
 - Repo home: https://github.com/RydenDevelopment/foundryvtt-planetarium, public, created 2026-12-07. Default branch `develop`; `main` gets the first release.
+- Foundry stack: pinned to an exact image tag (14.371, Nov 2026 security release); upgrades are deliberate.
+  Production publishes no ports (Cloudflare Tunnel); `compose.local.yaml` is for local testing only.
+  Secrets go in per-instance JSON files mounted as the image's config.json, never in env vars or Git.
 - License: MIT (2026-12-07). Chosen so future paid modules can stay closed-source next to an open core.
 - Workflow (2026-12-07): small logical commits with Conventional Commits, every branch into `develop` through a PR
   with merge commits; the user merges. Written down in CONTRIBUTING.md and in the global ~/.claude/CLAUDE.md.

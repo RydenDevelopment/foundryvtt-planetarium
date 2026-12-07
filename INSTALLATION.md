@@ -14,6 +14,7 @@ How to run FoundryVTT Planetarium, configure it, and develop on it.
 - [Configuration](#configuration)
 - [Database](#database)
 - [Running the tests](#running-the-tests)
+- [Foundry VTT stack](#foundry-vtt-stack)
 - [Troubleshooting](#troubleshooting)
 
 ## Requirements
@@ -187,6 +188,12 @@ PLANETARIUM_TEST_MYSQL="server=localhost;port=3306;user=root;password=YOUR_ROOT_
 ```powershell
 $env:PLANETARIUM_TEST_MYSQL = "server=localhost;port=3306;user=root;password=YOUR_ROOT_PASSWORD"; dotnet test
 ```
+
+## Foundry VTT stack
+
+The Foundry servers that Planetarium will manage run in their own Compose stack in
+[`deploy/`](deploy/), using the felddy/foundryvtt image pinned to Foundry 14.371.
+See [deploy/README.md](deploy/README.md) for setup, local testing, Cloudflare Tunnel and adding instances.
 
 ## Troubleshooting
 
