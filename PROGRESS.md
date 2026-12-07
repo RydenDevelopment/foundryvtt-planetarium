@@ -36,13 +36,20 @@
 - GitHub environment `foundry-integration` holds FOUNDRY_USERNAME, FOUNDRY_PASSWORD and
   FOUNDRY_LICENSE_KEY, with the user as required reviewer. Values not yet proven by a workflow run.
 
+- `feature/foundry-compose` merged into `develop` (PR #2).
+- Image publishing: `.github/workflows/publish-image.yml` builds amd64 + arm64 on `v*.*.*` tags and pushes
+  to ghcr.io (`X.Y.Z`, `X.Y`, `latest`). Dockerfile cross-compiles; both platforms built locally and the
+  amd64 image ran with SQLite (Connected, data owned by UID 1654).
+
 ## In progress
-- `feature/foundry-compose`: base stack, test stack and docs done and verified locally; ready for a PR.
+- `feature/publish-image`: workflow and docs done; PR into `develop`. Then release 0.1.0: `release/0.1.0`
+  → PR into `main` → tag `v0.1.0` → first image. After the first push, make the ghcr.io package public
+  (org package settings), then drop the "image published with the first release" notes.
 
 ## Next step
 1. Build structure, agreed order: (a) CI build pipeline (GitHub Actions, Linux + Windows, MySQL
    service for the MySQL tests, plus a job that checks the `foundry-integration` secrets are set),
-   then (b) container image publishing to ghcr.io on release tags.
+   ((b) container image publishing is done, see above.)
 2. Then pick the next increment, e.g.:
    - Instances view: list/add/edit Systems in the UI using the existing repositories.
    - `Planetarium.Docker` project with `DockerController` via docker-socket-proxy (`DOCKER_HOST`).
