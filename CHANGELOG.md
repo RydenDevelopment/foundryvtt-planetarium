@@ -13,7 +13,8 @@ All notable changes to FoundryVTT Planetarium. The format follows
   Settings. The choice is saved in Planetarium, so every device shows the same theme.
 - **Systems:** Planetarium finds the Foundry containers on its Docker host and shows each one's live
   status, running world, game system and players, refreshed every 15 seconds. Register a found
-  container (or any other) as a system, edit or remove it, and start, stop or restart it.
+  container as a system, edit or remove it, and start, stop or restart it. Each system links to its
+  hostname and its local address; the Foundry version is read from the server.
   Search, sort and page the list; expand a row to see the system's worlds.
 - **Overview:** how many systems are registered, running and in session, and how many players are online.
 - A warning when a licence is chosen that another system already uses.

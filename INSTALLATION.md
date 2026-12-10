@@ -107,6 +107,9 @@ networks:
     name: foundry
 ```
 
+Each system links to its hostname (if set) and to its local address: the address you open
+Planetarium on, with the port the container publishes for Foundry (for example `ports: ["30000:30000"]`).
+
 Planetarium only reads `FOUNDRY_HOSTNAME` and `FOUNDRY_WORLD` from a container's settings, never its
 passwords. Removing a system from Planetarium leaves the container and its data alone.
 

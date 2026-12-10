@@ -128,6 +128,17 @@ Plan:
   instance holds several worlds, each with its own game system), with search, sorting and paging.
   Themes: dark by default unless the OS asks for light; light now; fantasy and sci-fi in a later part.
   The chosen theme is stored in the settings table (same on every device).
+- Systems page after the user's manual test (2026-12-10):
+  - Foundry version is read-only: taken from the container (Foundry's answer, else the image) and the
+    stored value is updated on every refresh (`FoundryOverview`).
+  - Hostname and the local URL (`http://<address Planetarium is opened on>:<published port>`) are both
+    links; neither shown means "no hostname or published port".
+  - No made-up values: what isn't read yet (worlds, world count, launch world, rotating mode) shows as
+    "not read yet" / "comes in a later part", never 0 or a default. Test stand-ins answer like a fresh
+    Foundry install.
+  - The container name is internal: not shown or editable. Registering only adopts a found container,
+    and is temporary: once Planetarium creates servers itself, that happens behind the scenes and the
+    Register flow goes away.
 - Running instances (2026-12-10): Foundry containers are recognised by image (`felddy/foundryvtt`) plus
   the `planetarium.managed` label; Docker is reached with `Docker.DotNet.Enhanced` (the maintained fork;
   the original `Docker.DotNet` has had no release since 2023); live status refreshes every 15 s; the
