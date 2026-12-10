@@ -121,7 +121,7 @@ to it. Deleting an instance never deletes its licence or secrets.
 | Instance → Worlds | one-to-many; a world always belongs to one instance | `CASCADE`: the world rows are removed with the instance |
 | Instance → Jobs | one-to-many; a job may have no instance (nullable, see step 4) | `CASCADE`: the instance's job history is removed with it |
 | Instance → Events | one-to-many; an event may have no instance (nullable) | `SET NULL`: the admin log is kept |
-| Instance → Launch world | an instance launches at most one of its own worlds (nullable) | `SET NULL` when that world is deleted: no launch world until one is picked |
+| Instance → Launch world | an instance launches at most one of its own worlds (nullable) | `RESTRICT` (changed in step 5): the app clears the launch world before deleting that world or the instance; then no launch world until one is picked |
 
 ### Backups
 
@@ -438,3 +438,97 @@ Destinations are chosen per schedule (one, several or all) through the junction 
   "All" in the UI ticks every current destination; a destination added later is not picked up
   automatically. What is stored is exactly what the schedule uses.
 - **Backups have free-text notes, no reason column.** Retention treats every backup the same.
+
+## 5. Keys and constraints
+
+### Primary keys
+- Every entity table has a surrogate key `id int AUTO_INCREMENT`. Names and Foundry ids can change
+  (a world's title, an instance's name); an id never does, so foreign keys never need updating.
+- `secrets` and `settings` use their text `key` as the primary key: the key is how the app looks a value
+  up, it never changes, and nothing else identifies the row.
+- Junction tables have a **composite primary key** of their two foreign keys, e.g.
+  `PRIMARY KEY (backup_id, destination_id)`: one row per pair by definition, and a retry updates that row.
+
+### Unique keys
+
+| Table | Columns | Why |
+|---|---|---|
+| instances | service_name | Container names must be unique in Docker |
+| worlds | instance_id, foundry_id | A scan matches worlds on these (step 2) |
+| worlds | instance_id, id | Needed as the target of the composite foreign keys below |
+| licences | key_secret | One secret per licence |
+| instances | admin_key_secret | One secret per instance |
+| backups | file_name | Two backups never share a file |
+| licences, backup_destinations, notification_targets | label / name | Picked from lists in the UI; duplicate names would be confusing |
+
+A unique key on a nullable column (`admin_key_secret`) allows any number of `NULL`s on both MySQL and SQLite.
+
+### Foreign keys
+The actions decided in step 3:
+
+| Foreign key | On delete |
+|---|---|
+| worlds.instance_id → instances | `CASCADE` |
+| jobs.instance_id → instances | `CASCADE` |
+| events.instance_id → instances | `SET NULL` |
+| events.job_id → jobs | `SET NULL` |
+| backups.instance_id → instances | `SET NULL` |
+| backups.world_id → worlds | `SET NULL` |
+| backups.job_id → jobs | `SET NULL` |
+| backup_copies.backup_id → backups | `CASCADE` |
+| backup_copies.destination_id → backup_destinations | `RESTRICT` |
+| backup_schedules.instance_id → instances | `CASCADE` |
+| backup_schedules (instance_id, world_id) → worlds (instance_id, id) | `CASCADE`; composite, so a schedule's world always belongs to its instance. A `NULL` world_id (whole-instance schedule) skips the check |
+| backup_schedule_destinations.schedule_id → backup_schedules | `CASCADE` |
+| backup_schedule_destinations.destination_id → backup_destinations | `RESTRICT`, like copies: a destination in use can't be deleted |
+| event_deliveries.event_id → events | `CASCADE` |
+| event_deliveries.target_id → notification_targets | `CASCADE` |
+| instances.licence_id → licences | `RESTRICT` |
+| licences.key_secret, instances.admin_key_secret, backup_destinations.credentials_secret, notification_targets.target_secret → secrets | `RESTRICT` |
+| instances (id, launch_world_id) → worlds (instance_id, id) | `RESTRICT`; composite, so the launch world always belongs to the instance (see below) |
+
+`backups.world_id` stays a plain foreign key: a composite one would set `instance_id` to `NULL` too
+when only the world is deleted.
+
+**Tested on MySQL 8.4 and SQLite (2026-12-10)** for the launch world:
+- Plain foreign key with `SET NULL`: deleting an instance that has a launch world works on both (the
+  loop instances → worlds → instances is no problem). But nothing stops an instance from pointing at
+  another instance's world.
+- Composite foreign key `(id, launch_world_id) → worlds (instance_id, id)`: both databases reject
+  another instance's world. It can't use `SET NULL` (MySQL error 1830: `id` can't become `NULL`), so it is
+  `RESTRICT`: on MySQL the launch world must be cleared before that world or its instance is deleted.
+  SQLite allows the instance delete without clearing it first.
+
+### Check constraints
+MySQL enforces `CHECK` since 8.0.16; SQLite always has. MySQL doesn't allow a `CHECK` on a column that a
+foreign key action changes, so none of these touch foreign key columns.
+
+| Table | Check |
+|---|---|
+| instances | `mode IN ('Dedicated', 'Rotating')` |
+| jobs | `type IN ('Backup', 'Restore', 'Clone', 'Start', 'Stop', 'Scan')` |
+| jobs | `triggered_by IN ('Schedule', 'User', 'System')` |
+| jobs | `status IN ('Queued', 'Running', 'Succeeded', 'Failed', 'Cancelled')` |
+| jobs | `finished_utc IS NULL OR started_utc IS NOT NULL AND finished_utc >= started_utc` |
+| events | `severity IN ('Info', 'Warning', 'Error')` |
+| backup_schedules | `keep_daily >= 0 AND keep_weekly >= 0 AND keep_monthly >= 0` |
+| backup_destinations | `kind IN ('Local', 'Rclone')` |
+| backups | `size_bytes >= 0` |
+| backup_copies | `status IN ('Pending', 'Copied', 'Verified', 'Failed')` |
+| notification_targets | `kind IN ('Discord', 'Ntfy', 'Email')`, `min_severity IN ('Info', 'Warning', 'Error')` |
+| event_deliveries | `status IN ('Pending', 'Sent', 'Failed')`, `attempts >= 0` |
+
+`events.type` has no check: new event types are added often and are only ever written by the app.
+
+### Indexes
+MySQL indexes every foreign key column automatically; the migrations add the same indexes for SQLite.
+Extra indexes for the queries in step 7: `backups (created_utc)` and `events (occurred_utc)`, since
+both are listed newest first and paged.
+
+### Decided in this step
+- **Launch world: composite foreign key with `RESTRICT`.** The database guarantees an instance only
+  launches one of its own worlds. Deleting that world or the instance clears `launch_world_id` first, in
+  the same transaction. This replaces step 3's `SET NULL`.
+- **Per-world schedules: composite foreign key with `CASCADE`**, for the same guarantee.
+- **Junction tables: composite primary keys.**
+- **Unique names** for licences, backup destinations and notification targets.
