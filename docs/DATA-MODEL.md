@@ -251,7 +251,6 @@ erDiagram
 
 ## 4. Columns and types
 
-> Draft. Choices marked **Open** wait for a decision; everything else is a proposal to confirm.
 > Keys and constraints (unique, check, foreign key actions) are step 5.
 
 ### General rules
@@ -390,7 +389,7 @@ Destinations are chosen per schedule (one, several or all) through the junction 
 | instance_name | varchar(200) | no | Copy at the time (step 3) |
 | world_title | varchar(200) | yes | Copy at the time; `NULL` = whole-instance backup |
 | foundry_version | varchar(20) | no | Version it was taken from; needed to restore safely |
-| reason | varchar(20) | no | **Open (C)** |
+| notes | varchar(500) | yes | Free text from the user |
 | file_name | varchar(255) | no | |
 | size_bytes | bigint | no | |
 | sha256 | char(64) | no | Checksum, to verify copies |
@@ -436,6 +435,6 @@ Destinations are chosen per schedule (one, several or all) through the junction 
   step 3's table; the diagram already showed it.
 - **Destinations per schedule:** many-to-many between schedules and destinations
   (`backup_schedule_destinations`), so a schedule can use one, several or all destinations.
-
-### Open choices
-- **C.** Does a backup store why it was made (`Scheduled`, `Manual`, `PreOperation`), or is that read from its job?
+  "All" in the UI ticks every current destination; a destination added later is not picked up
+  automatically. What is stored is exactly what the schedule uses.
+- **Backups have free-text notes, no reason column.** Retention treats every backup the same.
