@@ -149,6 +149,8 @@ Plan:
   - No made-up values: what isn't read yet (worlds, world count, launch world, rotating mode) shows as
     "not read yet" / "comes in a later part", never 0 or a default. Test stand-ins answer like a fresh
     Foundry install.
+  - Statuses: Stopped, Starting (container up, Foundry not answering), Running, and In session only
+    while users are connected to a world (Foundry's `users` count, which includes the GM).
   - The container name is internal: not shown or editable. Registering only adopts a found container,
     and is temporary: once Planetarium creates servers itself, that happens behind the scenes and the
     Register flow goes away.

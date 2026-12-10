@@ -69,7 +69,7 @@ else
         if (dockerError is null)
         {
             running = live.Containers.Count(c => c.State == ContainerState.Running);
-            inSession = live.Containers.Count(c => c.Status?.WorldActive == true);
+            inSession = live.Containers.Count(c => c.Status is { WorldActive: true, Players: > 0 });
             players = live.Containers.Sum(c => c.Status?.WorldActive == true ? c.Status.Players : 0);
             unregistered = live.Unregistered.Count;
         }

@@ -16,7 +16,8 @@
         (false, _) => ("Unknown", "text-bg-secondary"),
         (_, null) => ("No container", "text-bg-secondary"),
         (_, { State: ContainerState.Running, Status.Reachable: false }) => ("Starting", "text-bg-warning"),
-        (_, { State: ContainerState.Running, Status.WorldActive: true }) => ("In session", "text-bg-success"),
+        // In session only while players are actually connected to a world.
+        (_, { State: ContainerState.Running, Status: { WorldActive: true, Players: > 0 } }) => ("In session", "text-bg-success"),
         (_, { State: ContainerState.Running }) => ("Running", "text-bg-info"),
         (_, { State: ContainerState.Stopped }) => ("Stopped", "text-bg-secondary"),
         _ => (Container.StateText, "text-bg-warning"),
