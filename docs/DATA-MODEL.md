@@ -119,7 +119,7 @@ to it. Deleting an instance never deletes its licence or secrets.
 | Relationship | Cardinality | On delete of the parent |
 |---|---|---|
 | Instance → Worlds | one-to-many; a world always belongs to one instance | `CASCADE`: the world rows are removed with the instance |
-| Instance → Jobs | one-to-many | `CASCADE`: the instance's job history is removed with it |
+| Instance → Jobs | one-to-many; a job may have no instance (nullable, see step 4) | `CASCADE`: the instance's job history is removed with it |
 | Instance → Events | one-to-many; an event may have no instance (nullable) | `SET NULL`: the admin log is kept |
 | Instance → Launch world | an instance launches at most one of its own worlds (nullable) | `SET NULL` when that world is deleted: no launch world until one is picked |
 
@@ -176,6 +176,8 @@ erDiagram
     jobs |o--o| backups : "made by"
     backups ||--o{ backup_copies : "copied as"
     backup_destinations ||--o{ backup_copies : "stores"
+    backup_schedules ||--o{ backup_schedule_destinations : "copies to"
+    backup_destinations ||--o{ backup_schedule_destinations : "used by"
 
     events ||--o{ event_deliveries : "sent as"
     notification_targets ||--o{ event_deliveries : "receives"
@@ -233,6 +235,10 @@ erDiagram
         int backup_id FK
         int destination_id FK
     }
+    backup_schedule_destinations {
+        int schedule_id FK
+        int destination_id FK
+    }
     notification_targets {
         int id PK
         string target_secret FK
@@ -242,3 +248,194 @@ erDiagram
         int target_id FK
     }
 ```
+
+## 4. Columns and types
+
+> Draft. Choices marked **Open** wait for a decision; everything else is a proposal to confirm.
+> Keys and constraints (unique, check, foreign key actions) are step 5.
+
+### General rules
+
+| Kind of value | Type | Why |
+|---|---|---|
+| Ids | `int`, auto-increment | Far more rows than v1 will ever have; same type on MySQL and SQLite |
+| Times | `datetime(6)`, always UTC, column name ends in `_utc` | `TIMESTAMP` stops in 2038 and converts time zones behind your back; UTC avoids daylight-saving gaps |
+| Fixed lists (mode, status, kind) | `varchar(20)` with the value as text, e.g. `'Succeeded'` | Readable in a query result; MySQL `ENUM` doesn't exist in SQLite and is awkward to change. Allowed values are enforced with a `CHECK` in step 5 |
+| Yes/no | `tinyint(1)` (`bool` in C#) | What MySQL uses for boolean |
+| Sizes in bytes | `bigint` | Backups can exceed 2 GB (the `int` limit) |
+| Text | `varchar(n)`, with n from a real limit where there is one | A length is a rule about the data, not just storage |
+| Secret values | `text`, encrypted | Ciphertext length isn't known in advance |
+
+### instances
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | int | no | |
+| name | varchar(200) | no | Display name, e.g. "Rime of the Frostmaiden" |
+| service_name | varchar(63) | no | Container name; 63 is the DNS label limit |
+| hostname | varchar(253) | yes | 253 is the DNS name limit |
+| foundry_version | varchar(20) | no | Planetarium creates the container from it, so it is required (was nullable) |
+| mode | varchar(20) | no | `Dedicated` or `Rotating` |
+| licence_id | int | yes | → licences |
+| admin_key_secret | varchar(100) | yes | → secrets |
+| launch_world_id | int | yes | → worlds |
+| created_utc | datetime(6) | no | |
+
+### worlds
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | int | no | |
+| instance_id | int | no | → instances |
+| foundry_id | varchar(100) | no | Foundry's world id (folder name) |
+| title | varchar(200) | no | Updated by each scan |
+| archived_utc | datetime(6) | yes | `NULL` = active |
+
+Removed compared with the skeleton: `is_active`, `game_system` and `last_played_utc` (read live, step 1).
+
+### licences
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | int | no | |
+| label | varchar(100) | no | e.g. "Main licence" |
+| key_secret | varchar(100) | no | → secrets |
+| created_utc | datetime(6) | no | |
+
+### secrets
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| key | varchar(100) | no | e.g. `licence/1/key`, `instance/frostmaiden/admin-key` |
+| value_encrypted | text | no | Encrypted by the app, never stored in plain text |
+| updated_utc | datetime(6) | no | |
+
+### settings
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| key | varchar(100) | no | e.g. `backups.default_destination` |
+| value | varchar(2000) | no | Stored as text; the app converts it |
+| updated_utc | datetime(6) | no | |
+
+### jobs
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | int | no | |
+| instance_id | int | yes | → instances; `NULL` = a Planetarium-wide job, e.g. backing up its own settings |
+| type | varchar(20) | no | `Backup`, `Restore`, `Clone`, `Start`, `Stop`, `Scan` |
+| triggered_by | varchar(20) | no | `Schedule`, `User`, `System` (`trigger` is a reserved word in MySQL) |
+| status | varchar(20) | no | `Queued`, `Running`, `Succeeded`, `Failed`, `Cancelled` |
+| queued_utc | datetime(6) | no | |
+| started_utc | datetime(6) | yes | |
+| finished_utc | datetime(6) | yes | |
+| error_message | varchar(2000) | yes | |
+
+### events
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | int | no | |
+| occurred_utc | datetime(6) | no | |
+| severity | varchar(20) | no | `Info`, `Warning`, `Error` |
+| type | varchar(50) | no | e.g. `ContainerCrashed`, `WorldArchived`, `JobFailed` |
+| message | varchar(1000) | no | |
+| instance_id | int | yes | → instances |
+| instance_name | varchar(200) | yes | Copy of the name at the time (step 3) |
+| job_id | int | yes | → jobs |
+
+### backup_schedules
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | int | no | |
+| instance_id | int | no | → instances |
+| world_id | int | yes | → worlds; `NULL` = whole instance |
+| cron | varchar(100) | no | e.g. `0 4 * * *` |
+| keep_daily | smallint | no | Retention |
+| keep_weekly | smallint | no | |
+| keep_monthly | smallint | no | |
+| is_enabled | tinyint(1) | no | |
+| last_run_utc | datetime(6) | yes | Finds runs missed while Planetarium was down |
+
+Destinations are chosen per schedule (one, several or all) through the junction table below.
+
+### backup_schedule_destinations (junction)
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| schedule_id | int | no | → backup_schedules |
+| destination_id | int | no | → backup_destinations |
+
+### backup_destinations
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | int | no | |
+| name | varchar(100) | no | |
+| kind | varchar(20) | no | `Local` or `Rclone` |
+| location | varchar(500) | no | A path, or `remote:path` for rclone |
+| credentials_secret | varchar(100) | yes | → secrets |
+| is_enabled | tinyint(1) | no | |
+
+### backups
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | int | no | |
+| instance_id | int | yes | → instances (`NULL` after the instance is deleted) |
+| world_id | int | yes | → worlds; `NULL` = whole instance, or world deleted |
+| job_id | int | yes | → jobs |
+| instance_name | varchar(200) | no | Copy at the time (step 3) |
+| world_title | varchar(200) | yes | Copy at the time; `NULL` = whole-instance backup |
+| foundry_version | varchar(20) | no | Version it was taken from; needed to restore safely |
+| reason | varchar(20) | no | **Open (C)** |
+| file_name | varchar(255) | no | |
+| size_bytes | bigint | no | |
+| sha256 | char(64) | no | Checksum, to verify copies |
+| created_utc | datetime(6) | no | |
+
+### backup_copies (junction)
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| backup_id | int | no | → backups |
+| destination_id | int | no | → backup_destinations |
+| path | varchar(1000) | no | Where the copy is on that destination |
+| status | varchar(20) | no | `Pending`, `Copied`, `Verified`, `Failed` |
+| copied_utc | datetime(6) | yes | |
+| verified_utc | datetime(6) | yes | |
+
+### notification_targets
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | int | no | |
+| name | varchar(100) | no | |
+| kind | varchar(20) | no | `Discord`, `Ntfy`, `Email` |
+| target_secret | varchar(100) | no | → secrets (webhook URL, topic or address) |
+| min_severity | varchar(20) | no | Only events at or above this are sent |
+| is_enabled | tinyint(1) | no | |
+
+### event_deliveries (junction)
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| event_id | int | no | → events |
+| target_id | int | no | → notification_targets |
+| status | varchar(20) | no | `Pending`, `Sent`, `Failed` |
+| attempts | smallint | no | |
+| sent_utc | datetime(6) | yes | |
+| error_message | varchar(1000) | yes | |
+
+### Decided in this step
+- **No player-facing flag.** When a licence that another instance already uses is picked, the UI shows a
+  warning naming that instance. Nothing is blocked: sharing is the owner's risk.
+- **Jobs may have no instance** (`jobs.instance_id` nullable), for Planetarium-wide jobs. This corrects
+  step 3's table; the diagram already showed it.
+- **Destinations per schedule:** many-to-many between schedules and destinations
+  (`backup_schedule_destinations`), so a schedule can use one, several or all destinations.
+
+### Open choices
+- **C.** Does a backup store why it was made (`Scheduled`, `Manual`, `PreOperation`), or is that read from its job?
