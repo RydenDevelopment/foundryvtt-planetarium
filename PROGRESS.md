@@ -45,11 +45,12 @@
   ghcr.io (package is public), `main` merged back into `develop`.
 
 ## In progress
-- `feature/data-model` (from the user's `temp/data-model`, which can be deleted once this is merged):
-  the course data model in [docs/DATA-MODEL.md](docs/DATA-MODEL.md). Steps 1-6 are decided with the user.
-  Step 7 started: the schema is built (14 tables, `DataModelV1` migration for MySQL and SQLite, schema
-  scripts refreshed), repositories adjusted (launch world replaces `is_active`), 48/48 tests pass on
-  SQLite and MySQL, and upgrading a 0.1.0 database with data was verified on both.
+- `feature/data-model` ready for PR into `develop` (from the user's `temp/data-model`, which can be deleted
+  once merged): the course data model in [docs/DATA-MODEL.md](docs/DATA-MODEL.md), steps 1-6 decided with
+  the user, schema built (14 tables, `DataModelV1` migration for MySQL and SQLite, hand-edits documented in
+  step 7), launch world replaces `is_active`, the hand-written SQL lives in `Repositories/Sql/Queries/`
+  and the `RawSql` query mode is renamed `Sql` (old value still accepted). 52/52 tests pass on SQLite and
+  MySQL; upgrading a 0.1.0 database with data was verified on both.
 
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
@@ -69,12 +70,14 @@ Plan:
 - CI pipeline is postponed until after the deadline.
 
 ## Next step
-1. Day 2: seed data (`docs/sql/seed.sql`, realistic, all 14 tables), then the course queries: instance
-   search with `LIKE` + sorting + paging, backup history with JOINs, a `GROUP BY` backup report per
-   instance, a view (e.g. `v_instance_overview`), licence-sharing query; Sql + Linq where C# runs them.
-2. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
-   the `foundry-integration` secrets), then the increments listed in the brief (Instances view,
-   `Planetarium.Docker`, server migration, Settings page).
+1. New feature branch: make the tool usable and ship complete parts (user's decision, 2026-12-10).
+   First part: find the Foundry containers that are running (Docker API through the socket proxy) and
+   show them in the UI, with a page to view and register them as instances (Systems). Plan it with the
+   user before building.
+2. Then the course SQL (still due 2026-12-16): seed data, LIKE search + paging, JOINs, GROUP BY report,
+   VIEW, licence-sharing query. Fit them into the UI parts where they belong.
+3. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
+   the `foundry-integration` secrets).
 
 ## Decisions
 - EF Core only. The SQL query mode (called `RawSql` until 2026-12-10, still accepted) runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`
@@ -91,6 +94,8 @@ Plan:
   Production publishes no ports (Cloudflare Tunnel); `compose.local.yaml` is for local testing only.
   Secrets go in per-instance JSON files mounted as the image's config.json, never in env vars or Git.
 - License: MIT (2026-12-07). Chosen so future paid modules can stay closed-source next to an open core.
+- Ship complete parts (2026-12-10): each feature branch delivers something usable end to end (data, UI,
+  docs), rather than building layers separately.
 - Workflow (2026-12-07): small logical commits with Conventional Commits, every branch into `develop` through a PR
   with merge commits; the user merges. Written down in CONTRIBUTING.md and in the global ~/.claude/CLAUDE.md.
 - README lists v1 (MVP) features only, marked as in development; later features get one short "Coming later" paragraph until built.
