@@ -2,9 +2,9 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
-namespace Planetarium.Data.Repositories.RawSql;
+namespace Planetarium.Data.Repositories.Sql;
 
-internal static class RawSqlHelper
+internal static class SqlHelper
 {
     /// <summary>Creates a parameter of the right type for the current provider (MySQL or SQLite).</summary>
     public static DbParameter Param(this DbContext db, string name, object? value)

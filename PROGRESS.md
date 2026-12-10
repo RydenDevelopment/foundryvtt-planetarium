@@ -41,27 +41,50 @@
   to ghcr.io (`X.Y.Z`, `X.Y`, `latest`). Dockerfile cross-compiles; both platforms built locally and the
   amd64 image ran with SQLite (Connected, data owned by UID 1654).
 
+- Release 0.1.0 done (2026-12-07): PR #4 merged into `main`, tag `v0.1.0` published the image to
+  ghcr.io (package is public), `main` merged back into `develop`.
+
 ## In progress
-- `feature/publish-image` merged (PR #3). Release 0.1.0: `release/0.1.0` (CHANGELOG, pre-release notes
-  replaced) in PR #4 into `main`. After merge: tag `v0.1.0` (publishes the first image), make the ghcr.io
-  package public, merge `main` back into `develop`.
+- `feature/data-model` ready for PR into `develop` (from the user's `temp/data-model`, which can be deleted
+  once merged): the course data model in [docs/DATA-MODEL.md](docs/DATA-MODEL.md), steps 1-6 decided with
+  the user, schema built (14 tables, `DataModelV1` migration for MySQL and SQLite, hand-edits documented in
+  step 7), launch world replaces `is_active`, the hand-written SQL lives in `Repositories/Sql/Queries/`
+  and the `RawSql` query mode is renamed `Sql` (old value still accepted). 52/52 tests pass on SQLite and
+  MySQL; upgrading a 0.1.0 database with data was verified on both.
+- `feature/running-instances` (branched from `feature/data-model`, so its PR waits for that one):
+  generic repository done: `IRepository<TEntity, TKey>` with paging (`GetPageAsync`, default 50, max 200),
+  `LinqRepository` and `SqlRepository` (runs the hand-written SQL, fills parameters from properties),
+  Instance and World moved onto it, Licence and Secret added as CRUD-only entities. 72/72 tests pass on
+  SQLite and MySQL (MySQL accepts `LIMIT @Take OFFSET @Skip`).
+
+## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
+The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
+sorting and paging, JOINs, a GROUP BY report, a VIEW, explicit and parameterised SQL from C#, security,
+design reasoning) come before every other increment. The user makes the design choices and must be able
+to explain them, so each decision is put to the user, never made silently.
+
+Plan:
+1. Day 1: DATA-MODEL steps 4-6 (columns and types, keys and constraints, normalisation), then EF
+   migrations for both providers and refreshed `docs/sql/*-schema.sql`.
+2. Day 2: seed data (`docs/sql/seed.sql`), the course queries (search with LIKE + paging, JOINs,
+   GROUP BY report, VIEW) and the C# repositories that run them (Sql + Linq).
+3. Day 3: a small UI to demo it (Instances page with search and paging, Backups report) and the course
+   report (application description, security: privileges, SQL injection, referential integrity).
+- Scope: all 13 tables get a schema and seed data; C# code only where the criteria need it
+  (instances, licences, worlds, backups). Events, notifications and schedules stay schema + seed only.
+- CI pipeline is postponed until after the deadline.
 
 ## Next step
-1. Build structure, agreed order: (a) CI build pipeline (GitHub Actions, Linux + Windows, MySQL
-   service for the MySQL tests, plus a job that checks the `foundry-integration` secrets are set),
-   ((b) container image publishing is done, see above.)
-2. Then pick the next increment, e.g.:
-   - Instances view: list/add/edit Systems in the UI using the existing repositories.
-   - `Planetarium.Docker` project with `DockerController` via docker-socket-proxy (`DOCKER_HOST`).
-     Each instance gets a named volume; decide how its config.json (credentials, licence) reaches it:
-     a small secrets volume written by a helper container, or environment variables.
-   - Server migration (roadmap 1-4): inventory and full backup of the Linux server, then move one
-     instance onto the new setup. Check its Foundry version first: 14.371 migrates older worlds.
-   - Settings page: store Foundry credentials, pick a version from a list (e.g. the felddy image
-     tags on Docker Hub), direct download link as fallback.
+1. On `feature/running-instances`: find the Foundry containers that are running (Docker API through the
+   socket proxy) and show them in the UI, with a page to view and register them as instances (Systems).
+   Plan it with the user before building.
+2. Then the course SQL (still due 2026-12-16): seed data, LIKE search + paging, JOINs, GROUP BY report,
+   VIEW, licence-sharing query. Fit them into the UI parts where they belong.
+3. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
+   the `foundry-integration` secrets).
 
 ## Decisions
-- EF Core only. Raw SQL mode runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`
+- EF Core only. The SQL query mode (called `RawSql` until 2026-12-10, still accepted) runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`
   so the teacher can copy each query straight into a DB tool (see docs/COURSE-NOTES.md).
 - EF Core migrations own the schema, one migration set per provider.
 - Query mode is a single global setting read at startup.
@@ -75,6 +98,11 @@
   Production publishes no ports (Cloudflare Tunnel); `compose.local.yaml` is for local testing only.
   Secrets go in per-instance JSON files mounted as the image's config.json, never in env vars or Git.
 - License: MIT (2026-12-07). Chosen so future paid modules can stay closed-source next to an open core.
+- Generic repository (2026-12-10, user's idea): shared CRUD in `IRepository<TEntity, TKey>`, entity-specific
+  repositories extend it. No "get all": `GetPageAsync` with a default and a maximum page size. The Sql mode
+  keeps hand-written SQL per table; only the C# plumbing is generic. CRUD-only entities page by key.
+- Ship complete parts (2026-12-10): each feature branch delivers something usable end to end (data, UI,
+  docs), rather than building layers separately.
 - Workflow (2026-12-07): small logical commits with Conventional Commits, every branch into `develop` through a PR
   with merge commits; the user merges. Written down in CONTRIBUTING.md and in the global ~/.claude/CLAUDE.md.
 - README lists v1 (MVP) features only, marked as in development; later features get one short "Coming later" paragraph until built.

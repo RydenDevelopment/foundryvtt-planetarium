@@ -1,0 +1,97 @@
+namespace Planetarium.Data.Repositories.Sql.Queries;
+
+/// <summary>
+/// SQL for the `instances` table, run by <see cref="SqlInstanceRepository"/>.
+/// Each query can be copied into MySQL Workbench / DBeaver as-is: run the SET lines
+/// in the comment above it first to give the @parameters a value.
+/// The same SQL also runs on SQLite.
+/// </summary>
+public sealed class InstanceQueries : ITableQueries
+{
+    // SET @Id = 1;
+    public static string GetById => """
+        SELECT id, name, service_name, hostname, foundry_version, mode,
+               licence_id, admin_key_secret, launch_world_id, created_utc
+        FROM instances
+        WHERE id = @Id;
+        """;
+
+    // Sorted by name; id breaks ties so a row never shows up on two pages.
+    // SET @Skip = 0;
+    // SET @Take = 50;
+    public static string GetPage => """
+        SELECT id, name, service_name, hostname, foundry_version, mode,
+               licence_id, admin_key_secret, launch_world_id, created_utc
+        FROM instances
+        ORDER BY name, id
+        LIMIT @Take OFFSET @Skip;
+        """;
+
+    public static string Count => """
+        SELECT COUNT(*)
+        FROM instances;
+        """;
+
+    // A new instance has no worlds yet, so it has no launch world either.
+    // SET @Name = 'Rime of the Frostmaiden';
+    // SET @ServiceName = 'frostmaiden';
+    // SET @Hostname = 'frostmaiden.example.com';
+    // SET @FoundryVersion = '14.371';
+    // SET @Mode = 'Dedicated';
+    // SET @LicenceId = NULL;
+    // SET @AdminKeySecret = NULL;
+    // SET @CreatedUtc = UTC_TIMESTAMP();
+    public static string Insert => """
+        INSERT INTO instances (name, service_name, hostname, foundry_version, mode,
+                               licence_id, admin_key_secret, created_utc)
+        VALUES (@Name, @ServiceName, @Hostname, @FoundryVersion, @Mode,
+                @LicenceId, @AdminKeySecret, @CreatedUtc);
+        """;
+
+    // The composite foreign key rejects a launch world that belongs to another instance.
+    // SET @Id = 1;
+    // SET @Name = 'Rime of the Frostmaiden';
+    // SET @ServiceName = 'frostmaiden';
+    // SET @Hostname = 'frostmaiden.example.com';
+    // SET @FoundryVersion = '14.371';
+    // SET @Mode = 'Dedicated';
+    // SET @LicenceId = 1;
+    // SET @AdminKeySecret = NULL;
+    // SET @LaunchWorldId = 1;
+    public static string Update => """
+        UPDATE instances
+        SET name = @Name,
+            service_name = @ServiceName,
+            hostname = @Hostname,
+            foundry_version = @FoundryVersion,
+            mode = @Mode,
+            licence_id = @LicenceId,
+            admin_key_secret = @AdminKeySecret,
+            launch_world_id = @LaunchWorldId
+        WHERE id = @Id;
+        """;
+
+    // Run ClearLaunchWorld first, in the same transaction: the launch world's foreign key is
+    // RESTRICT. Worlds, jobs and schedules are then removed by ON DELETE CASCADE; backups and
+    // events keep their rows (ON DELETE SET NULL).
+    // SET @Id = 1;
+    public static string Delete => """
+        DELETE FROM instances
+        WHERE id = @Id;
+        """;
+
+    // SET @ServiceName = 'frostmaiden';
+    public static string GetByServiceName => """
+        SELECT id, name, service_name, hostname, foundry_version, mode,
+               licence_id, admin_key_secret, launch_world_id, created_utc
+        FROM instances
+        WHERE service_name = @ServiceName;
+        """;
+
+    // SET @Id = 1;
+    public static string ClearLaunchWorld => """
+        UPDATE instances
+        SET launch_world_id = NULL
+        WHERE id = @Id;
+        """;
+}

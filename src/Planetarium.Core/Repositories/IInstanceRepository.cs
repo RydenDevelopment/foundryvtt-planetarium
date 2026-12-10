@@ -2,21 +2,13 @@ using Planetarium.Core.Domain;
 
 namespace Planetarium.Core.Repositories;
 
-public interface IInstanceRepository
+/// <summary>Instances: the shared CRUD, pages sorted by name, plus lookups by service name.</summary>
+public interface IInstanceRepository : IRepository<Instance, int>
 {
-    Task<IReadOnlyList<Instance>> GetAllAsync(CancellationToken ct = default);
-
-    Task<Instance?> GetByIdAsync(int id, CancellationToken ct = default);
-
     Task<Instance?> GetByServiceNameAsync(string serviceName, CancellationToken ct = default);
 
-    /// <summary>Inserts the instance and sets its <see cref="Instance.Id"/>.</summary>
-    Task<Instance> AddAsync(Instance instance, CancellationToken ct = default);
-
-    /// <returns>False if no instance with that id exists.</returns>
-    Task<bool> UpdateAsync(Instance instance, CancellationToken ct = default);
-
-    /// <summary>Deletes the instance and its worlds.</summary>
-    /// <returns>False if no instance with that id exists.</returns>
-    Task<bool> DeleteAsync(int id, CancellationToken ct = default);
+    // UpdateAsync also sets the licence and launch world. The database rejects a launch world
+    // that belongs to another instance (composite foreign key).
+    // DeleteAsync clears the launch world first; worlds, jobs and schedules then go with the
+    // instance (ON DELETE CASCADE).
 }

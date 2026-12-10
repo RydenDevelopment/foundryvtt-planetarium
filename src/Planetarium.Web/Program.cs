@@ -6,7 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-// Storage:Provider (MySql | Sqlite) and Storage:QueryMode (RawSql | Linq) pick the implementation.
+// Storage:Provider (MySql | Sqlite) and Storage:QueryMode (Sql | Linq) pick the implementation.
 builder.Services.AddPlanetariumData(builder.Configuration);
 
 var app = builder.Build();

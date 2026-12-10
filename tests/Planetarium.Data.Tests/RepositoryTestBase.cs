@@ -9,7 +9,7 @@ using Planetarium.Data;
 namespace Planetarium.Data.Tests;
 
 /// <summary>
-/// The same tests run against every query mode and database, so the raw SQL and the
+/// The same tests run against every query mode and database, so the hand-written SQL and the
 /// LINQ implementations must behave the same.
 /// SQLite runs in memory, always. MySQL runs only when the environment variable
 /// PLANETARIUM_TEST_MYSQL holds a server connection string (no database; the user needs
@@ -54,11 +54,17 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         services = new ServiceCollection().AddPlanetariumData(configuration).BuildServiceProvider();
         Instances = services.GetRequiredService<IInstanceRepository>();
         Worlds = services.GetRequiredService<IWorldRepository>();
+        Licences = services.GetRequiredService<IRepository<Licence, int>>();
+        Secrets = services.GetRequiredService<IRepository<Secret, string>>();
     }
 
     protected IInstanceRepository Instances { get; }
 
     protected IWorldRepository Worlds { get; }
+
+    protected IRepository<Licence, int> Licences { get; }
+
+    protected IRepository<Secret, string> Secrets { get; }
 
     // Migrate also creates the MySQL test database.
     public async Task InitializeAsync() => await services.MigratePlanetariumDatabaseAsync();
@@ -85,18 +91,19 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Name = name ?? serviceName,
         ServiceName = serviceName,
         Hostname = $"{serviceName}.example.com",
-        FoundryVersion = "13.348",
+        FoundryVersion = "14.371",
         Mode = InstanceMode.Dedicated,
     };
 
-    protected static World NewWorld(int instanceId, string foundryId, bool isActive = false) => new()
+    protected static World NewWorld(int instanceId, string foundryId, DateTime? archivedUtc = null) => new()
     {
         InstanceId = instanceId,
         FoundryId = foundryId,
         Title = foundryId,
-        GameSystem = "dnd5e",
-        IsActive = isActive,
+        ArchivedUtc = archivedUtc,
     };
+
+    private static readonly DateTime SomeTime = new(2026, 12, 1, 18, 0, 0, DateTimeKind.Utc);
 
     [SkippableFact]
     public async Task Add_then_GetById_returns_the_instance()
@@ -113,15 +120,51 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     }
 
     [SkippableFact]
-    public async Task GetAll_is_ordered_by_name()
+    public async Task GetPage_returns_one_page_sorted_by_name_with_the_total()
     {
-        await Instances.AddAsync(NewInstance("strahd", "Curse of Strahd"));
-        await Instances.AddAsync(NewInstance("dev", "Dev"));
-        await Instances.AddAsync(NewInstance("frostmaiden", "Rime of the Frostmaiden"));
+        foreach (var name in new[] { "Echo", "Alpha", "Delta", "Bravo", "Charlie" })
+        {
+            await Instances.AddAsync(NewInstance(name.ToLowerInvariant(), name));
+        }
 
-        var all = await Instances.GetAllAsync();
+        var page = await Instances.GetPageAsync(page: 2, pageSize: 2);
 
-        Assert.Equal(["Curse of Strahd", "Dev", "Rime of the Frostmaiden"], all.Select(i => i.Name));
+        Assert.Equal(["Charlie", "Delta"], page.Items.Select(i => i.Name));
+        Assert.Equal(5, page.TotalCount);
+        Assert.Equal(3, page.PageCount);
+        Assert.True(page.HasPrevious);
+        Assert.True(page.HasNext);
+    }
+
+    [SkippableFact]
+    public async Task GetPage_clamps_page_and_page_size()
+    {
+        await Instances.AddAsync(NewInstance("dev"));
+
+        var first = await Instances.GetPageAsync(page: 0, pageSize: 0);
+        var huge = await Instances.GetPageAsync(pageSize: 100_000);
+        var past = await Instances.GetPageAsync(page: 9);
+
+        Assert.Equal((1, Paging.DefaultPageSize), (first.Page, first.PageSize));
+        Assert.Single(first.Items);
+        Assert.Equal(Paging.MaxPageSize, huge.PageSize);
+        Assert.Empty(past.Items);
+        Assert.Equal(1, past.TotalCount);
+    }
+
+    [SkippableFact]
+    public async Task Update_never_changes_created_utc()
+    {
+        var instance = await Instances.AddAsync(NewInstance("dev"));
+        var created = (await Instances.GetByIdAsync(instance.Id))!.CreatedUtc;
+        var changed = NewInstance("dev", "Renamed");
+        changed.Id = instance.Id; // CreatedUtc left empty on purpose
+
+        Assert.True(await Instances.UpdateAsync(changed));
+
+        var loaded = await Instances.GetByIdAsync(instance.Id);
+        Assert.Equal("Renamed", loaded!.Name);
+        Assert.Equal(created, loaded.CreatedUtc);
     }
 
     [SkippableFact]
@@ -137,13 +180,13 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     public async Task Update_changes_the_stored_values()
     {
         var instance = await Instances.AddAsync(NewInstance("dev"));
-        instance.FoundryVersion = "13.351";
+        instance.FoundryVersion = "14.372";
         instance.Mode = InstanceMode.Rotating;
 
         Assert.True(await Instances.UpdateAsync(instance));
 
         var loaded = await Instances.GetByIdAsync(instance.Id);
-        Assert.Equal("13.351", loaded!.FoundryVersion);
+        Assert.Equal("14.372", loaded!.FoundryVersion);
         Assert.Equal(InstanceMode.Rotating, loaded.Mode);
     }
 
@@ -170,54 +213,150 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     }
 
     [SkippableFact]
-    public async Task Worlds_are_listed_active_first_then_by_title()
+    public async Task Worlds_are_listed_existing_first_then_archived_each_by_title()
     {
         var instance = await Instances.AddAsync(NewInstance("rotating"));
         await Worlds.AddAsync(NewWorld(instance.Id, "b-world"));
-        await Worlds.AddAsync(NewWorld(instance.Id, "c-world", isActive: true));
+        await Worlds.AddAsync(NewWorld(instance.Id, "a-archived", archivedUtc: SomeTime));
+        await Worlds.AddAsync(NewWorld(instance.Id, "c-world"));
         await Worlds.AddAsync(NewWorld(instance.Id, "a-world"));
 
         var worlds = await Worlds.GetByInstanceAsync(instance.Id);
 
-        Assert.Equal(["c-world", "a-world", "b-world"], worlds.Select(w => w.FoundryId));
+        Assert.Equal(["a-world", "b-world", "c-world", "a-archived"], worlds.Select(w => w.FoundryId));
     }
 
     [SkippableFact]
-    public async Task SetActive_makes_exactly_one_world_active()
-    {
-        var instance = await Instances.AddAsync(NewInstance("rotating"));
-        var first = await Worlds.AddAsync(NewWorld(instance.Id, "first", isActive: true));
-        var second = await Worlds.AddAsync(NewWorld(instance.Id, "second"));
-
-        Assert.True(await Worlds.SetActiveAsync(second.Id));
-
-        Assert.False((await Worlds.GetByIdAsync(first.Id))!.IsActive);
-        Assert.True((await Worlds.GetByIdAsync(second.Id))!.IsActive);
-        Assert.False(await Worlds.SetActiveAsync(999));
-    }
-
-    [SkippableFact]
-    public async Task World_update_and_delete()
+    public async Task World_update_renames_and_archives_then_delete()
     {
         var instance = await Instances.AddAsync(NewInstance("dev"));
         var world = await Worlds.AddAsync(NewWorld(instance.Id, "test-world"));
         world.Title = "Renamed";
-        world.LastPlayedUtc = new DateTime(2026, 12, 1, 18, 0, 0, DateTimeKind.Utc);
+        world.ArchivedUtc = SomeTime;
 
         Assert.True(await Worlds.UpdateAsync(world));
         var loaded = await Worlds.GetByIdAsync(world.Id);
         Assert.Equal("Renamed", loaded!.Title);
-        Assert.Equal(world.LastPlayedUtc, loaded.LastPlayedUtc);
+        Assert.Equal(SomeTime, loaded.ArchivedUtc);
 
         Assert.True(await Worlds.DeleteAsync(world.Id));
         Assert.Null(await Worlds.GetByIdAsync(world.Id));
+        Assert.False(await Worlds.DeleteAsync(world.Id));
+    }
+
+    [SkippableFact]
+    public async Task Launch_world_can_be_one_of_the_instances_own_worlds()
+    {
+        var instance = await Instances.AddAsync(NewInstance("frostmaiden"));
+        var world = await Worlds.AddAsync(NewWorld(instance.Id, "rime-of-the-frostmaiden"));
+        instance.LaunchWorldId = world.Id;
+
+        Assert.True(await Instances.UpdateAsync(instance));
+
+        Assert.Equal(world.Id, (await Instances.GetByIdAsync(instance.Id))!.LaunchWorldId);
+    }
+
+    [SkippableFact]
+    public async Task Launch_world_of_another_instance_is_rejected_by_the_database()
+    {
+        var strahd = await Instances.AddAsync(NewInstance("strahd"));
+        var frostmaiden = await Instances.AddAsync(NewInstance("frostmaiden"));
+        var frostWorld = await Worlds.AddAsync(NewWorld(frostmaiden.Id, "rime-of-the-frostmaiden"));
+        strahd.LaunchWorldId = frostWorld.Id;
+
+        await Assert.ThrowsAnyAsync<Exception>(() => Instances.UpdateAsync(strahd));
+
+        Assert.Null((await Instances.GetByIdAsync(strahd.Id))!.LaunchWorldId);
+    }
+
+    [SkippableFact]
+    public async Task Delete_instance_with_a_launch_world_deletes_it_and_its_worlds()
+    {
+        var instance = await Instances.AddAsync(NewInstance("strahd"));
+        var world = await Worlds.AddAsync(NewWorld(instance.Id, "curse-of-strahd"));
+        instance.LaunchWorldId = world.Id;
+        await Instances.UpdateAsync(instance);
+
+        Assert.True(await Instances.DeleteAsync(instance.Id));
+
+        Assert.Null(await Instances.GetByIdAsync(instance.Id));
+        Assert.Null(await Worlds.GetByIdAsync(world.Id));
+    }
+
+    [SkippableFact]
+    public async Task Delete_launch_world_clears_it_on_the_instance()
+    {
+        var instance = await Instances.AddAsync(NewInstance("strahd"));
+        var world = await Worlds.AddAsync(NewWorld(instance.Id, "curse-of-strahd"));
+        instance.LaunchWorldId = world.Id;
+        await Instances.UpdateAsync(instance);
+
+        Assert.True(await Worlds.DeleteAsync(world.Id));
+
+        Assert.Null((await Instances.GetByIdAsync(instance.Id))!.LaunchWorldId);
+    }
+
+    [SkippableFact]
+    public async Task Secrets_use_their_name_as_key()
+    {
+        var secret = await Secrets.AddAsync(new Secret { Name = "licence/main/key", ValueEncrypted = "v1" });
+        Assert.NotEqual(default, secret.UpdatedUtc);
+
+        var loaded = await Secrets.GetByIdAsync("licence/main/key");
+        Assert.Equal("v1", loaded!.ValueEncrypted);
+
+        loaded.ValueEncrypted = "v2";
+        Assert.True(await Secrets.UpdateAsync(loaded));
+        Assert.Equal("v2", (await Secrets.GetByIdAsync("licence/main/key"))!.ValueEncrypted);
+
+        Assert.True(await Secrets.DeleteAsync("licence/main/key"));
+        Assert.Null(await Secrets.GetByIdAsync("licence/main/key"));
+        Assert.False(await Secrets.DeleteAsync("licence/main/key"));
+    }
+
+    [SkippableFact]
+    public async Task Licences_use_the_generic_repository_end_to_end()
+    {
+        await Secrets.AddAsync(new Secret { Name = "licence/b/key", ValueEncrypted = "x" });
+        await Secrets.AddAsync(new Secret { Name = "licence/a/key", ValueEncrypted = "y" });
+        var b = await Licences.AddAsync(new Licence { Label = "Second", KeySecret = "licence/b/key" });
+        var a = await Licences.AddAsync(new Licence { Label = "Main", KeySecret = "licence/a/key" });
+
+        Assert.True(a.Id > 0);
+        Assert.NotEqual(default, a.CreatedUtc);
+        Assert.Equal(["Second", "Main"], (await Licences.GetPageAsync()).Items.Select(l => l.Label)); // by key
+
+        b.Label = "Spare";
+        Assert.True(await Licences.UpdateAsync(b));
+        Assert.Equal("Spare", (await Licences.GetByIdAsync(b.Id))!.Label);
+
+        Assert.True(await Licences.DeleteAsync(b.Id));
+        Assert.Null(await Licences.GetByIdAsync(b.Id));
+    }
+
+    [SkippableFact]
+    public async Task A_licence_or_secret_in_use_cannot_be_deleted()
+    {
+        await Secrets.AddAsync(new Secret { Name = "licence/main/key", ValueEncrypted = "x" });
+        var licence = await Licences.AddAsync(new Licence { Label = "Main", KeySecret = "licence/main/key" });
+        var instance = await Instances.AddAsync(NewInstance("frostmaiden"));
+        instance.LicenceId = licence.Id;
+        await Instances.UpdateAsync(instance);
+
+        // ON DELETE RESTRICT: the database refuses both.
+        await Assert.ThrowsAnyAsync<Exception>(() => Licences.DeleteAsync(licence.Id));
+        await Assert.ThrowsAnyAsync<Exception>(() => Secrets.DeleteAsync("licence/main/key"));
+
+        // Deleting the instance never deletes its licence.
+        await Instances.DeleteAsync(instance.Id);
+        Assert.NotNull(await Licences.GetByIdAsync(licence.Id));
     }
 }
 
-public sealed class RawSqlRepositoryTests() : RepositoryTestBase(QueryMode.RawSql);
+public sealed class SqlRepositoryTests() : RepositoryTestBase(QueryMode.Sql);
 
 public sealed class LinqRepositoryTests() : RepositoryTestBase(QueryMode.Linq);
 
-public sealed class MySqlRawSqlRepositoryTests() : RepositoryTestBase(QueryMode.RawSql, DatabaseProvider.MySql);
+public sealed class MySqlSqlRepositoryTests() : RepositoryTestBase(QueryMode.Sql, DatabaseProvider.MySql);
 
 public sealed class MySqlLinqRepositoryTests() : RepositoryTestBase(QueryMode.Linq, DatabaseProvider.MySql);

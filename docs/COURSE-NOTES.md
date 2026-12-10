@@ -4,22 +4,33 @@ Planetarium can run every database query as hand-written SQL (for the course) or
 The switch is `Storage:QueryMode` in `src/Planetarium.Web/appsettings.json`:
 
 ```json
-"Storage": { "Provider": "MySql", "QueryMode": "RawSql" }
+"Storage": { "Provider": "MySql", "QueryMode": "Sql" }
 ```
 
 ## Where to find the SQL
-All hand-written SQL is in one folder:
-
-`src/Planetarium.Data/Repositories/RawSql/`
+Everything for the SQL mode is in `src/Planetarium.Data/Repositories/Sql/`.
+The SQL itself is in its `Queries` folder, one file per table:
 
 | File | Contents |
 |---|---|
-| `InstanceQueries.cs` | Queries for the `instances` table |
-| `WorldQueries.cs` | Queries for the `worlds` table |
-| `SqlDialect.cs` | The only MySQL-specific statement (`SELECT LAST_INSERT_ID();`) |
-| `RawSqlInstanceRepository.cs`, `RawSqlWorldRepository.cs` | The C# code that runs the queries |
+| `Queries/Instance.cs` | Queries for the `instances` table (class `InstanceQueries`) |
+| `Queries/World.cs` | Queries for the `worlds` table (class `WorldQueries`) |
+| `Queries/Licence.cs` | Queries for the `licences` table (class `LicenceQueries`) |
+| `Queries/Secret.cs` | Queries for the `secrets` table (class `SecretQueries`) |
+| `Queries/ITableQueries.cs` | The six queries every table has: `GetById`, `GetPage`, `Count`, `Insert`, `Update`, `Delete` |
+| `SqlRepository.cs` | Runs a table's six queries for any entity (the shared CRUD) |
+| `SqlInstanceRepository.cs`, `SqlWorldRepository.cs` | Extra queries and transactions for instances and worlds |
+| `SqlDialect.cs` | The only statement that differs per database (`SELECT LAST_INSERT_ID();` on MySQL) |
 
-The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`.
+### How the C# code runs a query
+The SQL is never generated: every statement is written by hand in a `Queries` file. `SqlRepository.cs`
+only runs it. It finds each `@Name` in the SQL and sends the value of the entity's property with the
+same name as a **parameter** (for example `@FoundryVersion` gets `instance.FoundryVersion`). Values are
+never pasted into the SQL text, which is what protects against SQL injection. Paging uses `@Skip` and
+`@Take` (`LIMIT @Take OFFSET @Skip`), and a page is never larger than 200 rows.
+
+The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`; the design behind it is in
+[DATA-MODEL.md](DATA-MODEL.md).
 
 ## Running a query in MySQL Workbench / DBeaver
 Each query is a plain SQL string between `"""` markers, with `@Name` parameters.
@@ -44,6 +55,7 @@ Connect to `127.0.0.1:3306`, database `planetarium`, user and password from `.en
 
 ## Transactions
 These operations run several statements in one transaction:
-- Deleting an instance: `DeleteWorlds`, then `Delete`.
-- Setting the active world: `GetInstanceIdOfWorld`, then `SetActive`.
+- Deleting an instance: `InstanceQueries.ClearLaunchWorld`, then `Delete`. The worlds, jobs and backup
+  schedules are then removed by `ON DELETE CASCADE`; backups and events keep their rows (`SET NULL`).
+- Deleting a world: `WorldQueries.ClearAsLaunchWorld`, then `Delete`.
 - Every INSERT is followed by `SELECT LAST_INSERT_ID();` on the same connection to get the new id.

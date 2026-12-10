@@ -32,7 +32,7 @@ services:
         condition: service_healthy
     environment:
       Storage__Provider: ${STORAGE_PROVIDER:-MySql}
-      Storage__QueryMode: ${STORAGE_QUERYMODE:-RawSql}
+      Storage__QueryMode: ${STORAGE_QUERYMODE:-Sql}
       ConnectionStrings__MySql: server=mysql;port=3306;database=${MYSQL_DATABASE:-planetarium};user=${MYSQL_USER:-planetarium};password=${MYSQL_PASSWORD}
     ports:
       - "127.0.0.1:8080:8080"

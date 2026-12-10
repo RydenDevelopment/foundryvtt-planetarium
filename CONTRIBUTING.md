@@ -46,7 +46,7 @@ the defaults in `.env.example`. Connect any MySQL client to `127.0.0.1:3306` to 
 | `MYSQL_DATABASE` | `planetarium` | Database name |
 | `MYSQL_USER` / `MYSQL_PASSWORD` | `planetarium` / `planetarium-dev` | Database user for Planetarium |
 | `MYSQL_PORT` | `3306` | Port on `127.0.0.1`. Use `3307` if another MySQL runs, and change the connection string to match. |
-| `STORAGE_PROVIDER`, `STORAGE_QUERYMODE` | `MySql`, `RawSql` | For the `app` profile container |
+| `STORAGE_PROVIDER`, `STORAGE_QUERYMODE` | `MySql`, `Sql` | For the `app` profile container |
 
 To run the app as a container next to this MySQL instead:
 `docker compose -f compose.dev.yaml --profile app up -d --build` (port 8080, so not together with
@@ -154,7 +154,7 @@ Commits before December 2026 use plain messages; the convention applies from the
 - The maintainer reviews and merges every PR.
 
 ### Checklist for changes to the data layer
-- Both query modes are implemented: `RawSql` and `Linq` (see [docs/COURSE-NOTES.md](docs/COURSE-NOTES.md)).
+- Both query modes are implemented: `Sql` and `Linq` (see [docs/COURSE-NOTES.md](docs/COURSE-NOTES.md)).
 - Schema changes have a migration for **both** MySQL and SQLite, and `docs/sql/` is refreshed.
 - The shared repository tests pass; run them against MySQL as well (see [Tests](#tests)).
 
