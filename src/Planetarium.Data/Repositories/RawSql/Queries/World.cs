@@ -1,7 +1,7 @@
-namespace Planetarium.Data.Queries;
+namespace Planetarium.Data.Repositories.RawSql.Queries;
 
 /// <summary>
-/// SQL for the `worlds` table, run by <see cref="Repositories.RawSql.RawSqlWorldRepository"/>.
+/// SQL for the `worlds` table, run by <see cref="RawSqlWorldRepository"/>.
 /// Each query can be copied into MySQL Workbench / DBeaver as-is: run the SET lines
 /// in the comment above it first to give the @parameters a value.
 /// The same SQL also runs on SQLite.

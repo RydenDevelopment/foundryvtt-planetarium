@@ -37,7 +37,7 @@ Read this file, `docs/BRIEF.md` and `PROGRESS.md`, then continue from "Next step
 ## Storage (temporary course constraint)
 A course requires MySQL and hand-written SQL. After the course: drop `QueryMode.RawSql` and switch to SQLite.
 - `Storage:Provider` = `MySql` | `Sqlite`; `Storage:QueryMode` = `RawSql` | `Linq`. Read once at startup.
-- Raw SQL lives only in `src/Planetarium.Data/Queries/<Table>.cs` (class `<Table>Queries`) as C# raw string literals.
+- Raw SQL lives only in `src/Planetarium.Data/Repositories/RawSql/Queries/<Table>.cs` (class `<Table>Queries`) as C# raw string literals.
   Rules: `@PascalCase` parameters, a `// SET @Param = ...;` comment above each query, snake_case
   identifiers, no backticks, and SQL that runs on both MySQL and SQLite. Provider-specific SQL goes in `ISqlDialect`.
 - Every repository change needs both implementations (RawSql + Linq); the shared tests in
