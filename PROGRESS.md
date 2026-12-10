@@ -75,9 +75,19 @@ Plan:
 - CI pipeline is postponed until after the deadline.
 
 ## Next step
-1. On `feature/running-instances`: find the Foundry containers that are running (Docker API through the
-   socket proxy) and show them in the UI, with a page to view and register them as instances (Systems).
-   Plan it with the user before building.
+1. On `feature/running-instances` (draft PR #6, stacked on #5): the first shipped part, agreed 2026-12-10:
+   - `Planetarium.Docker` project, Docker API through `Docker.DotNet.Enhanced` (DOCKER_HOST: the socket
+     proxy in production, the local socket in development).
+   - Discovery: containers from the `felddy/foundryvtt` image plus any with a `planetarium.managed` label.
+     Running ones are asked for `GET /api/status` on the `foundry` network (version, active world,
+     players); verify the fields against 14.371's source first. Only `FOUNDRY_HOSTNAME` and
+     `FOUNDRY_WORLD` are read from a container's environment; nothing else from it is stored or shown.
+   - `/systems`: registered instances with live status (search with LIKE, sorting, paging, licence via
+     LEFT JOIN) plus "Found, not registered" with a Register button. Refreshes on load, on a button and
+     every 15 s while open.
+   - Register form (prefilled from the container), detail page `/systems/{id}` with worlds, edit, delete.
+   - Start, stop and restart buttons: `DockerController : IInstanceController`.
+   - README features and INSTALLATION.md updated, PR #6 out of draft.
 2. Then the course SQL (still due 2026-12-16): seed data, LIKE search + paging, JOINs, GROUP BY report,
    VIEW, licence-sharing query. Fit them into the UI parts where they belong.
 3. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
@@ -98,6 +108,10 @@ Plan:
   Production publishes no ports (Cloudflare Tunnel); `compose.local.yaml` is for local testing only.
   Secrets go in per-instance JSON files mounted as the image's config.json, never in env vars or Git.
 - License: MIT (2026-12-07). Chosen so future paid modules can stay closed-source next to an open core.
+- Running instances (2026-12-10): Foundry containers are recognised by image (`felddy/foundryvtt`) plus
+  the `planetarium.managed` label; Docker is reached with `Docker.DotNet.Enhanced` (the maintained fork;
+  the original `Docker.DotNet` has had no release since 2023); live status refreshes every 15 s; the
+  first part includes start/stop/restart.
 - Generic repository (2026-12-10, user's idea): shared CRUD in `IRepository<TEntity, TKey>`, entity-specific
   repositories extend it. No "get all": `GetPageAsync` with a default and a maximum page size. The Sql mode
   keeps hand-written SQL per table; only the C# plumbing is generic. CRUD-only entities page by key.
