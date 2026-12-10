@@ -69,6 +69,10 @@
   - Overview page: registered, running, in session, players online.
   - 88/88 tests pass on SQLite and MySQL 8.4. Tested in the browser against MySQL with busybox stand-ins
     for Foundry (no Foundry on this computer).
+  - Also tested in Docker (2026-12-10): the image built from the Dockerfile, run with deploy/compose.yaml,
+    found stand-ins on the `foundry` network through the socket proxy (by label and by image name),
+    saved registers and edits to MySQL, and started/stopped a container. This found and fixed a
+    missing `blazor.web.js` in the image (`RequiresAspNetWebAssets` in Planetarium.Web.csproj).
   - Not verified: the `/api/status` field names (`active`, `version`, `world`, `system`, `systemVersion`,
     `users`) against Foundry 14.371's source. Check them on the machine with the Foundry test stack.
 

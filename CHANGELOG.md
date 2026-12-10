@@ -18,6 +18,10 @@ All notable changes to FoundryVTT Planetarium. The format follows
 - **Overview:** how many systems are registered, running and in session, and how many players are online.
 - A warning when a licence is chosen that another system already uses.
 
+### Fixed
+- The container image was missing Blazor's script (`_framework/blazor.web.js`), so pages in the image
+  couldn't respond to clicks. 0.1.0 had the same problem, unnoticed because its page needed no clicks.
+
 ### Changed
 - The database now holds Planetarium's full data model: instances, worlds, licences, secrets, settings,
   jobs, events, backups, backup destinations and schedules, and notification targets. An existing 0.1.0
