@@ -1,0 +1,249 @@
+@page "/systems/register"
+@page "/systems/{Id:int}/edit"
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@inject IInstanceRepository Instances
+@inject IWorldRepository WorldRepository
+@inject IRepository<Licence, int> Licences
+@inject IFoundryDiscovery Discovery
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsEdit ? "Edit system" : "Register a system") · Planetarium</PageTitle>
+
+<h1>@(IsEdit ? $"Edit {form.Name}" : "Register a system")</h1>
+<p class="page-subtitle">
+    @(IsEdit ? "Planetarium's record of this Foundry server." : "Add a Foundry server Planetarium should watch. The container itself isn't changed.")
+</p>
+
+@if (notFound)
+{
+    <div class="alert alert-warning">That system doesn't exist. <a href="systems">Back to Systems</a></div>
+}
+else if (loaded)
+{
+    <EditForm Model="form" OnValidSubmit="SaveAsync" class="system-form" FormName="system">
+        <DataAnnotationsValidator />
+
+        <div class="mb-3">
+            <label class="form-label" for="name">Name</label>
+            <InputText id="name" class="form-control" @bind-Value="form.Name" placeholder="Rime of the Frostmaiden" />
+            <ValidationMessage For="() => form.Name" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="service">Container name</label>
+            <InputText id="service" class="form-control" @bind-Value="form.ServiceName" placeholder="frostmaiden" />
+            <div class="form-text">The Docker container's name. Planetarium finds the server's live status by it.</div>
+            <ValidationMessage For="() => form.ServiceName" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="hostname">Hostname <span class="text-body-secondary">(optional)</span></label>
+            <InputText id="hostname" class="form-control" @bind-Value="form.Hostname" placeholder="frostmaiden.example.com" />
+            <ValidationMessage For="() => form.Hostname" />
+        </div>
+
+        <div class="row">
+            <div class="col-sm-6 mb-3">
+                <label class="form-label" for="version">Foundry version</label>
+                <InputText id="version" class="form-control" @bind-Value="form.FoundryVersion" placeholder="14.371" />
+                <ValidationMessage For="() => form.FoundryVersion" />
+            </div>
+            <div class="col-sm-6 mb-3">
+                <label class="form-label" for="mode">Mode</label>
+                <InputSelect id="mode" class="form-select" @bind-Value="form.Mode">
+                    <option value="@InstanceMode.Dedicated">Dedicated: one world</option>
+                    <option value="@InstanceMode.Rotating">Rotating: worlds take turns</option>
+                </InputSelect>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="licence">Licence</label>
+            <InputSelect id="licence" class="form-select" @bind-Value="form.LicenceId">
+                <option value="">None</option>
+                @foreach (var licence in licences)
+                {
+                    <option value="@licence.Id">@licence.Label</option>
+                }
+            </InputSelect>
+            @if (SharedWith is { Count: > 0 } others)
+            {
+                <div class="form-text text-warning">
+                    Also used by @string.Join(", ", others). Foundry lets only one server with the same licence run a world at a time.
+                </div>
+            }
+            @if (licences.Count == 0)
+            {
+                <div class="form-text">No licences yet. They will be added in the Vault.</div>
+            }
+        </div>
+
+        @if (IsEdit)
+        {
+            <div class="mb-3">
+                <label class="form-label" for="launch">Launch world</label>
+                <InputSelect id="launch" class="form-select" @bind-Value="form.LaunchWorldId">
+                    <option value="">None</option>
+                    @foreach (var world in worlds.Where(w => w.ArchivedUtc is null))
+                    {
+                        <option value="@world.Id">@world.Title</option>
+                    }
+                </InputSelect>
+                <div class="form-text">The world the server opens when it starts.</div>
+            </div>
+        }
+
+        @if (error is not null)
+        {
+            <div class="alert alert-danger">@error</div>
+        }
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary" disabled="@saving">@(IsEdit ? "Save changes" : "Register system")</button>
+            <a class="btn btn-outline-secondary" href="systems">Cancel</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    /// <summary>Prefills the form from a found container (the "Register" button on the Systems page).</summary>
+    [SupplyParameterFromQuery(Name = "container")] public string? ContainerName { get; set; }
+
+    private bool IsEdit => Id is not null;
+
+    private readonly SystemModel form = new();
+    private Instance? existing;
+    private List<Licence> licences = [];
+    private List<Instance> others = [];
+    private IReadOnlyList<World> worlds = [];
+    private bool loaded;
+    private bool notFound;
+    private bool saving;
+    private string? error;
+
+    private List<string>? SharedWith => form.LicenceId is { } id
+        ? others.Where(i => i.LicenceId == id && i.Id != Id).Select(i => i.Name).ToList()
+        : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        licences = (await Licences.GetPageAsync(pageSize: Paging.MaxPageSize)).Items.OrderBy(l => l.Label).ToList();
+        // For the shared-licence warning. Fine while there are at most a few hundred systems.
+        others = (await Instances.GetPageAsync(pageSize: Paging.MaxPageSize)).Items.ToList();
+
+        if (Id is { } id)
+        {
+            existing = await Instances.GetByIdAsync(id);
+            if (existing is null)
+            {
+                notFound = true;
+                return;
+            }
+
+            form.CopyFrom(existing);
+            worlds = await WorldRepository.GetByInstanceAsync(id);
+        }
+        else if (!string.IsNullOrWhiteSpace(ContainerName))
+        {
+            await PrefillFromContainerAsync(ContainerName);
+        }
+
+        loaded = true;
+    }
+
+    private async Task PrefillFromContainerAsync(string name)
+    {
+        form.Name = name;
+        form.ServiceName = name;
+        try
+        {
+            var container = (await Discovery.FindAsync()).FirstOrDefault(c => c.Name == name);
+            form.Hostname = container?.Hostname;
+            form.FoundryVersion = container?.ImageVersion ?? container?.Status?.Version ?? "";
+        }
+        catch
+        {
+            // Docker unreachable: the user fills in the rest.
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        error = null;
+        var serviceName = form.ServiceName.Trim();
+        var owner = await Instances.GetByServiceNameAsync(serviceName);
+        if (owner is not null && owner.Id != Id)
+        {
+            error = $"{owner.Name} already uses the container name {serviceName}.";
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            if (existing is null)
+            {
+                var instance = new Instance { Name = "", ServiceName = "", FoundryVersion = "" };
+                form.CopyTo(instance);
+                await Instances.AddAsync(instance);
+            }
+            else
+            {
+                form.CopyTo(existing);
+                await Instances.UpdateAsync(existing);
+            }
+
+            Navigation.NavigateTo("systems");
+        }
+        catch (Exception ex)
+        {
+            error = $"Couldn't save: {ex.GetBaseException().Message}";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    /// <summary>The form's fields, with the same limits as the database columns.</summary>
+    private sealed class SystemModel
+    {
+        [Required(ErrorMessage = "Enter a name."), StringLength(200)]
+        public string Name { get; set; } = "";
+
+        [Required(ErrorMessage = "Enter the container name."), StringLength(63)]
+        [RegularExpression("^[a-zA-Z0-9][a-zA-Z0-9_.-]*$", ErrorMessage = "Use letters, digits, '-', '_' or '.', as Docker does.")]
+        public string ServiceName { get; set; } = "";
+
+        [StringLength(253)]
+        public string? Hostname { get; set; }
+
+        [Required(ErrorMessage = "Enter the Foundry version."), StringLength(20)]
+        [RegularExpression(@"^\d+(\.\d+)*$", ErrorMessage = "A version such as 14.371.")]
+        public string FoundryVersion { get; set; } = "";
+
+        public InstanceMode Mode { get; set; } = InstanceMode.Dedicated;
+
+        public int? LicenceId { get; set; }
+
+        public int? LaunchWorldId { get; set; }
+
+        public void CopyFrom(Instance i) =>
+            (Name, ServiceName, Hostname, FoundryVersion, Mode, LicenceId, LaunchWorldId) =
+            (i.Name, i.ServiceName, i.Hostname, i.FoundryVersion, i.Mode, i.LicenceId, i.LaunchWorldId);
+
+        public void CopyTo(Instance i)
+        {
+            i.Name = Name.Trim();
+            i.ServiceName = ServiceName.Trim();
+            i.Hostname = string.IsNullOrWhiteSpace(Hostname) ? null : Hostname.Trim();
+            i.FoundryVersion = FoundryVersion.Trim();
+            i.Mode = Mode;
+            i.LicenceId = LicenceId;
+            i.LaunchWorldId = LaunchWorldId;
+        }
+    }
+}

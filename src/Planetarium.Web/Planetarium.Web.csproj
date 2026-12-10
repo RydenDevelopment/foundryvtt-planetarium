@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Planetarium.Core\Planetarium.Core.csproj" />
     <ProjectReference Include="..\Planetarium.Data\Planetarium.Data.csproj" />
+    <ProjectReference Include="..\Planetarium.Docker\Planetarium.Docker.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
