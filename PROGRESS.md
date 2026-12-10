@@ -47,7 +47,7 @@
 ## In progress
 - `feature/data-model` (from the user's `temp/data-model`, which can be deleted once this is merged):
   the course data model in [docs/DATA-MODEL.md](docs/DATA-MODEL.md). Steps 1-3 (what is stored,
-  entities, relationships, ER diagram), 4 (columns and types) and 5 (keys and constraints) are decided.
+  entities, relationships, ER diagram), 4 (columns and types), 5 (keys and constraints) and 6 (normalisation) are decided.
   Step 5's launch-world choice was tested on MySQL 8.4 and SQLite before deciding.
 
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
@@ -68,8 +68,9 @@ Plan:
 - CI pipeline is postponed until after the deadline.
 
 ## Next step
-1. Step 6 (normalisation check, incl. the deliberate copies of instance/world names in events and
-   backups), then EF migrations for both providers.
+1. Turn the model into code: domain classes, `PlanetariumDbContext` mapping (composite keys, checks),
+   EF migrations for both providers, refreshed `docs/sql/*-schema.sql`, and the existing repositories and
+   tests adjusted (`worlds.is_active` / `SetActive` removed, launch world added).
 2. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets), then the increments listed in the brief (Instances view,
    `Planetarium.Docker`, server migration, Settings page).

@@ -515,6 +515,8 @@ foreign key action changes, so none of these touch foreign key columns.
 | backup_destinations | `kind IN ('Local', 'Rclone')` |
 | backups | `size_bytes >= 0` |
 | backup_copies | `status IN ('Pending', 'Copied', 'Verified', 'Failed')` |
+| backup_copies | `status NOT IN ('Copied', 'Verified') OR copied_utc IS NOT NULL` (added in step 6) |
+| backup_copies | `status <> 'Verified' OR verified_utc IS NOT NULL` (added in step 6) |
 | notification_targets | `kind IN ('Discord', 'Ntfy', 'Email')`, `min_severity IN ('Info', 'Warning', 'Error')` |
 | event_deliveries | `status IN ('Pending', 'Sent', 'Failed')`, `attempts >= 0` |
 
@@ -532,3 +534,44 @@ both are listed newest first and paged.
 - **Per-world schedules: composite foreign key with `CASCADE`**, for the same guarantee.
 - **Junction tables: composite primary keys.**
 - **Unique names** for licences, backup destinations and notification targets.
+
+## 6. Normalisation check
+
+Target: **third normal form (3NF)** for every table, with the few deliberate exceptions listed below.
+
+### First normal form: one value per field, no repeating groups
+- Every column holds one value. Lists are rows in a table, not text in a column: a schedule's
+  destinations are rows in `backup_schedule_destinations`, not `"1,3,4"` in a column.
+- `backup_schedules.cron` and `backup_destinations.location` are each one value to the database (a cron
+  expression, a path or rclone `remote:path`); the database never needs a part of them on its own.
+- `secrets.key` (e.g. `licence/1/key`) follows a naming pattern, but nothing reads meaning out of it:
+  tables refer to a secret through a foreign key, so the pattern is only for people.
+
+### Second normal form: no column depends on only part of a composite key
+Only the junction tables have composite keys, and each of their columns depends on the whole pair:
+- `backup_copies`: the path, status and times describe one backup **on one destination**.
+- `event_deliveries`: the status, attempts and times describe one event **sent to one target**.
+- `backup_schedule_destinations`: no columns besides the key.
+
+### Third normal form: no column depends on another non-key column
+Checked table by table. Values that can be calculated are not stored: the number of backups, the latest
+backup, total size, whether a licence is shared. Those come from queries and views (step 7).
+
+Deliberate exceptions:
+
+| Column(s) | Looks like a copy of | Why it is kept |
+|---|---|---|
+| `backups.instance_name`, `backups.world_title`, `events.instance_name` | `instances.name`, `worlds.title` | A **historical fact**: the name *when the backup or event happened*. It must survive deleting or renaming the instance (step 3). Never updated afterwards |
+| `backups.foundry_version` | `instances.foundry_version` | The version the backup was *taken from*, also historical; a restore checks it |
+| `backups.instance_id` next to `backups.world_id` | `worlds.instance_id` | A deleted world's backups (`world_id` set to `NULL`) still need their instance, and per-instance reports stay a plain `GROUP BY instance_id`. A composite foreign key can't guard it (deleting the world would clear both columns), so the app sets both from the same world |
+| `backup_copies.status` next to `copied_utc` / `verified_utc` | partly the times | `Pending` and `Failed` can't be read from the times, so status stays. `CHECK` constraints (step 5) stop the two from disagreeing |
+
+### Key/value tables
+`settings` and `secrets` are key/value tables: one row per setting instead of one column per setting. The
+cost is that the database can't check a setting's type (every value is text). It is accepted because
+settings are added and removed with app versions without a schema change, and only the app writes them.
+
+### Decided in this step
+- **3NF everywhere**, except the four documented exceptions above.
+- **Backups keep both `instance_id` and `world_id`**; the app keeps them consistent.
+- **Copy status stays, guarded by `CHECK`s** that tie it to its timestamps.
