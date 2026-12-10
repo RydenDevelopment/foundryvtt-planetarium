@@ -94,4 +94,61 @@ public sealed class InstanceQueries : ITableQueries
         SET launch_world_id = NULL
         WHERE id = @Id;
         """;
+
+    // The instance list (Systems page). Search, sort and page in one query:
+    // - LIKE on name, service name and hostname. The pattern is built in C# (InstanceSearch.LikePattern)
+    //   with '!' as escape character, so a '%' or '_' typed by the user is matched literally.
+    // - LEFT JOIN licences and the launch world: an instance may have neither.
+    // - LEFT JOIN worlds + GROUP BY to count each instance's worlds (archived ones not counted).
+    // - Sorting: a column name can't be a parameter, and gluing user text into ORDER BY would open
+    //   for SQL injection. So @Sort is a plain value and CASE picks the column; only the CASE that
+    //   matches @Sort and @Descending gives values, the others are NULL for every row and don't
+    //   affect the order. name, id at the end keep the order stable between pages.
+    // SET @Pattern = '%frost%';
+    // SET @Sort = 'Name';
+    // SET @Descending = 0;
+    // SET @Skip = 0;
+    // SET @Take = 50;
+    public static string Search => """
+        SELECT i.id, i.name, i.service_name, i.hostname, i.foundry_version, i.created_utc,
+               l.label AS licence_label,
+               lw.title AS launch_world_title,
+               COUNT(w.id) AS world_count
+        FROM instances i
+        LEFT JOIN licences l ON l.id = i.licence_id
+        LEFT JOIN worlds lw ON lw.id = i.launch_world_id
+        LEFT JOIN worlds w ON w.instance_id = i.id AND w.archived_utc IS NULL
+        WHERE @Pattern IS NULL
+           OR i.name LIKE @Pattern ESCAPE '!'
+           OR i.service_name LIKE @Pattern ESCAPE '!'
+           OR i.hostname LIKE @Pattern ESCAPE '!'
+        GROUP BY i.id, i.name, i.service_name, i.hostname, i.foundry_version, i.created_utc,
+                 l.label, lw.title
+        ORDER BY
+            CASE WHEN @Sort = 'Name' AND @Descending = 0 THEN i.name END ASC,
+            CASE WHEN @Sort = 'Name' AND @Descending = 1 THEN i.name END DESC,
+            CASE WHEN @Sort = 'ServiceName' AND @Descending = 0 THEN i.service_name END ASC,
+            CASE WHEN @Sort = 'ServiceName' AND @Descending = 1 THEN i.service_name END DESC,
+            CASE WHEN @Sort = 'FoundryVersion' AND @Descending = 0 THEN i.foundry_version END ASC,
+            CASE WHEN @Sort = 'FoundryVersion' AND @Descending = 1 THEN i.foundry_version END DESC,
+            CASE WHEN @Sort = 'Licence' AND @Descending = 0 THEN l.label END ASC,
+            CASE WHEN @Sort = 'Licence' AND @Descending = 1 THEN l.label END DESC,
+            CASE WHEN @Sort = 'Worlds' AND @Descending = 0 THEN COUNT(w.id) END ASC,
+            CASE WHEN @Sort = 'Worlds' AND @Descending = 1 THEN COUNT(w.id) END DESC,
+            CASE WHEN @Sort = 'Created' AND @Descending = 0 THEN i.created_utc END ASC,
+            CASE WHEN @Sort = 'Created' AND @Descending = 1 THEN i.created_utc END DESC,
+            i.name, i.id
+        LIMIT @Take OFFSET @Skip;
+        """;
+
+    // How many instances match the search (for the page count). No joins needed.
+    // SET @Pattern = '%frost%';
+    public static string SearchCount => """
+        SELECT COUNT(*)
+        FROM instances i
+        WHERE @Pattern IS NULL
+           OR i.name LIKE @Pattern ESCAPE '!'
+           OR i.service_name LIKE @Pattern ESCAPE '!'
+           OR i.hostname LIKE @Pattern ESCAPE '!';
+        """;
 }

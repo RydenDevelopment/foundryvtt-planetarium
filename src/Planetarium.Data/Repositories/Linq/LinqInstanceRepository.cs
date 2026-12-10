@@ -6,7 +6,7 @@ namespace Planetarium.Data.Repositories.Linq;
 
 /// <summary>
 /// Instances with EF Core LINQ. The shared CRUD comes from <see cref="LinqRepository{TEntity, TKey}"/>;
-/// this class sorts pages by name and adds the lookup by service name and the delete transaction.
+/// this class sorts pages by name and adds the lookup by service name, the search and the delete transaction.
 /// </summary>
 public sealed class LinqInstanceRepository(IDbContextFactory<PlanetariumDbContext> contextFactory)
     : LinqRepository<Instance, int>(contextFactory), IInstanceRepository
@@ -15,6 +15,52 @@ public sealed class LinqInstanceRepository(IDbContextFactory<PlanetariumDbContex
     {
         await using var db = await ContextFactory.CreateDbContextAsync(ct);
         return await db.Instances.AsNoTracking().SingleOrDefaultAsync(i => i.ServiceName == serviceName, ct);
+    }
+
+    public async Task<PagedResult<InstanceOverview>> SearchAsync(InstanceSearch search, CancellationToken ct = default)
+    {
+        var (page, pageSize) = Paging.Normalize(search.Page, search.PageSize);
+        await using var db = await ContextFactory.CreateDbContextAsync(ct);
+
+        var query = db.Instances.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(search.Text))
+        {
+            // Contains on lower-cased text: case-insensitive on both databases, and % or _ are
+            // plain characters (EF sends the text as a parameter).
+            var text = search.Text.Trim().ToLower();
+            query = query.Where(i => i.Name.ToLower().Contains(text)
+                || i.ServiceName.ToLower().Contains(text)
+                || (i.Hostname != null && i.Hostname.ToLower().Contains(text)));
+        }
+
+        // Sort before projecting: EF can order by entity members, not by the record's.
+        var ordered = (search.Sort, search.Descending) switch
+        {
+            (InstanceSort.ServiceName, false) => query.OrderBy(i => i.ServiceName),
+            (InstanceSort.ServiceName, true) => query.OrderByDescending(i => i.ServiceName),
+            (InstanceSort.FoundryVersion, false) => query.OrderBy(i => i.FoundryVersion),
+            (InstanceSort.FoundryVersion, true) => query.OrderByDescending(i => i.FoundryVersion),
+            (InstanceSort.Licence, false) => query.OrderBy(i => i.Licence!.Label),
+            (InstanceSort.Licence, true) => query.OrderByDescending(i => i.Licence!.Label),
+            (InstanceSort.Worlds, false) => query.OrderBy(i => i.Worlds.Count(w => w.ArchivedUtc == null)),
+            (InstanceSort.Worlds, true) => query.OrderByDescending(i => i.Worlds.Count(w => w.ArchivedUtc == null)),
+            (InstanceSort.Created, false) => query.OrderBy(i => i.CreatedUtc),
+            (InstanceSort.Created, true) => query.OrderByDescending(i => i.CreatedUtc),
+            (_, true) => query.OrderByDescending(i => i.Name),
+            _ => query.OrderBy(i => i.Name),
+        };
+
+        var total = await query.CountAsync(ct);
+        var items = await ordered.ThenBy(i => i.Name).ThenBy(i => i.Id)
+            .Skip(Paging.Skip(page, pageSize)).Take(pageSize)
+            .Select(i => new InstanceOverview(
+                i.Id, i.Name, i.ServiceName, i.Hostname, i.FoundryVersion,
+                i.Licence != null ? i.Licence.Label : null,
+                i.LaunchWorld != null ? i.LaunchWorld.Title : null,
+                i.Worlds.Count(w => w.ArchivedUtc == null),
+                i.CreatedUtc))
+            .ToListAsync(ct);
+        return new PagedResult<InstanceOverview>(items, total, page, pageSize);
     }
 
     /// <summary>Clears the launch world, then deletes the instance, in one transaction.</summary>
