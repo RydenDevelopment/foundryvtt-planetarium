@@ -39,6 +39,10 @@ public static class FoundryContainerRules
         return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 
+    /// <summary>The hostname, unless it only works on the server itself (localhost, 127.0.0.1): those aren't a public address.</summary>
+    public static string? PublicHostname(string? hostname) =>
+        hostname is null or "localhost" or "127.0.0.1" or "::1" ? null : hostname;
+
     /// <summary>"docker.io/felddy/foundryvtt:14.371" becomes "felddy/foundryvtt".</summary>
     public static string ImageName(string image)
     {

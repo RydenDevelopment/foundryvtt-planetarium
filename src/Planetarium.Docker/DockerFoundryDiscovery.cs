@@ -46,7 +46,7 @@ public sealed class DockerFoundryDiscovery(
             FoundryContainerRules.Version(container.Image, container.Labels),
             state,
             container.Status,
-            FoundryContainerRules.EnvironmentValue(environment, "FOUNDRY_HOSTNAME"),
+            FoundryContainerRules.PublicHostname(FoundryContainerRules.EnvironmentValue(environment, "FOUNDRY_HOSTNAME")),
             FoundryContainerRules.EnvironmentValue(environment, "FOUNDRY_WORLD"),
             FoundryContainerRules.IsManaged(container.Labels),
             PublishedPort(container),
