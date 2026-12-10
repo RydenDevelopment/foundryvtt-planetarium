@@ -2,9 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Planetarium.Core.Domain;
 using Planetarium.Core.Repositories;
 using Planetarium.Data.Repositories.Linq;
 using Planetarium.Data.Repositories.Sql;
+using Planetarium.Data.Repositories.Sql.Queries;
 
 namespace Planetarium.Data;
 
@@ -47,18 +49,29 @@ public static class DependencyInjection
         switch (options.QueryMode)
         {
             case QueryMode.Sql:
+                // Entities with extra queries have their own repository...
                 services.AddSingleton<IInstanceRepository, SqlInstanceRepository>();
                 services.AddSingleton<IWorldRepository, SqlWorldRepository>();
+                // ...entities that only need CRUD use the generic one with their queries class.
+                services.AddSingleton<IRepository<Licence, int>, SqlRepository<Licence, int, LicenceQueries>>();
+                services.AddSingleton<IRepository<Secret, string>, SqlRepository<Secret, string, SecretQueries>>();
                 break;
 
             case QueryMode.Linq:
                 services.AddSingleton<IInstanceRepository, LinqInstanceRepository>();
                 services.AddSingleton<IWorldRepository, LinqWorldRepository>();
+                // Any other entity gets the generic LINQ repository.
+                services.AddSingleton(typeof(IRepository<,>), typeof(LinqRepository<,>));
                 break;
 
             default:
                 throw new InvalidOperationException($"Unknown Storage:QueryMode '{options.QueryMode}'.");
         }
+
+        // Asking for the generic interface of an entity with its own repository gives that repository,
+        // so its extra rules (such as the delete transactions) always apply.
+        services.AddSingleton<IRepository<Instance, int>>(sp => sp.GetRequiredService<IInstanceRepository>());
+        services.AddSingleton<IRepository<World, int>>(sp => sp.GetRequiredService<IWorldRepository>());
 
         return services;
     }

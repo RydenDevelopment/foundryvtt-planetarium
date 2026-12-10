@@ -51,6 +51,11 @@
   step 7), launch world replaces `is_active`, the hand-written SQL lives in `Repositories/Sql/Queries/`
   and the `RawSql` query mode is renamed `Sql` (old value still accepted). 52/52 tests pass on SQLite and
   MySQL; upgrading a 0.1.0 database with data was verified on both.
+- `feature/running-instances` (branched from `feature/data-model`, so its PR waits for that one):
+  generic repository done: `IRepository<TEntity, TKey>` with paging (`GetPageAsync`, default 50, max 200),
+  `LinqRepository` and `SqlRepository` (runs the hand-written SQL, fills parameters from properties),
+  Instance and World moved onto it, Licence and Secret added as CRUD-only entities. 72/72 tests pass on
+  SQLite and MySQL (MySQL accepts `LIMIT @Take OFFSET @Skip`).
 
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
@@ -70,10 +75,9 @@ Plan:
 - CI pipeline is postponed until after the deadline.
 
 ## Next step
-1. New feature branch: make the tool usable and ship complete parts (user's decision, 2026-12-10).
-   First part: find the Foundry containers that are running (Docker API through the socket proxy) and
-   show them in the UI, with a page to view and register them as instances (Systems). Plan it with the
-   user before building.
+1. On `feature/running-instances`: find the Foundry containers that are running (Docker API through the
+   socket proxy) and show them in the UI, with a page to view and register them as instances (Systems).
+   Plan it with the user before building.
 2. Then the course SQL (still due 2026-12-16): seed data, LIKE search + paging, JOINs, GROUP BY report,
    VIEW, licence-sharing query. Fit them into the UI parts where they belong.
 3. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
@@ -94,6 +98,9 @@ Plan:
   Production publishes no ports (Cloudflare Tunnel); `compose.local.yaml` is for local testing only.
   Secrets go in per-instance JSON files mounted as the image's config.json, never in env vars or Git.
 - License: MIT (2026-12-07). Chosen so future paid modules can stay closed-source next to an open core.
+- Generic repository (2026-12-10, user's idea): shared CRUD in `IRepository<TEntity, TKey>`, entity-specific
+  repositories extend it. No "get all": `GetPageAsync` with a default and a maximum page size. The Sql mode
+  keeps hand-written SQL per table; only the C# plumbing is generic. CRUD-only entities page by key.
 - Ship complete parts (2026-12-10): each feature branch delivers something usable end to end (data, UI,
   docs), rather than building layers separately.
 - Workflow (2026-12-07): small logical commits with Conventional Commits, every branch into `develop` through a PR

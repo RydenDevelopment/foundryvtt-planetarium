@@ -27,8 +27,8 @@
     {
         try
         {
-            var instances = await InstanceRepository.GetAllAsync();
-            status = $"Connected. {instances.Count} system(s) registered.";
+            var instances = await InstanceRepository.GetPageAsync(pageSize: 1);
+            status = $"Connected. {instances.TotalCount} system(s) registered.";
         }
         catch (Exception ex)
         {

@@ -15,8 +15,19 @@ The SQL itself is in its `Queries` folder, one file per table:
 |---|---|
 | `Queries/Instance.cs` | Queries for the `instances` table (class `InstanceQueries`) |
 | `Queries/World.cs` | Queries for the `worlds` table (class `WorldQueries`) |
-| `SqlInstanceRepository.cs`, `SqlWorldRepository.cs` | The C# code that runs the queries with parameters |
+| `Queries/Licence.cs` | Queries for the `licences` table (class `LicenceQueries`) |
+| `Queries/Secret.cs` | Queries for the `secrets` table (class `SecretQueries`) |
+| `Queries/ITableQueries.cs` | The six queries every table has: `GetById`, `GetPage`, `Count`, `Insert`, `Update`, `Delete` |
+| `SqlRepository.cs` | Runs a table's six queries for any entity (the shared CRUD) |
+| `SqlInstanceRepository.cs`, `SqlWorldRepository.cs` | Extra queries and transactions for instances and worlds |
 | `SqlDialect.cs` | The only statement that differs per database (`SELECT LAST_INSERT_ID();` on MySQL) |
+
+### How the C# code runs a query
+The SQL is never generated: every statement is written by hand in a `Queries` file. `SqlRepository.cs`
+only runs it. It finds each `@Name` in the SQL and sends the value of the entity's property with the
+same name as a **parameter** (for example `@FoundryVersion` gets `instance.FoundryVersion`). Values are
+never pasted into the SQL text, which is what protects against SQL injection. Paging uses `@Skip` and
+`@Take` (`LIMIT @Take OFFSET @Skip`), and a page is never larger than 200 rows.
 
 The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`; the design behind it is in
 [DATA-MODEL.md](DATA-MODEL.md).
