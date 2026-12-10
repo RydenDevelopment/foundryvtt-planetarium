@@ -52,10 +52,25 @@
   and the `RawSql` query mode is renamed `Sql` (old value still accepted). 52/52 tests pass on SQLite and
   MySQL; upgrading a 0.1.0 database with data was verified on both.
 - `feature/running-instances` (branched from `feature/data-model`, so its PR waits for that one):
-  generic repository done: `IRepository<TEntity, TKey>` with paging (`GetPageAsync`, default 50, max 200),
-  `LinqRepository` and `SqlRepository` (runs the hand-written SQL, fills parameters from properties),
-  Instance and World moved onto it, Licence and Secret added as CRUD-only entities. 72/72 tests pass on
-  SQLite and MySQL (MySQL accepts `LIMIT @Take OFFSET @Skip`).
+  first shipped part built and tested end to end (2026-12-10):
+  - generic repository (`IRepository<TEntity, TKey>`, paging default 50 / max 200, `LinqRepository`,
+    `SqlRepository`); Licence, Secret and Setting are CRUD-only entities.
+  - UI shell: sidebar (Overview, Systems, Backups, Vault, Event log, Settings; unbuilt pages "coming soon"),
+    dark/light/match-system theme saved in `settings` (`ui.theme`), Settings page.
+  - `Planetarium.Docker` (Docker.DotNet.Enhanced 4.6, `DockerClientBuilder`): discovery (felddy image or
+    `planetarium.managed=true`), `/api/status` on the `foundry` network or a published port (dev),
+    `DockerController` start/stop/restart (30 s stop grace).
+  - `IInstanceRepository.SearchAsync`: LIKE (escaped with '!'), LEFT JOIN licence and launch world,
+    GROUP BY world count, sort by `CASE` on `@Sort` (no dynamic SQL), paging. Sql + Linq.
+  - `/systems`: expandable rows (worlds, container, start/stop/restart, edit, remove with confirm),
+    search, sortable headers, paging, "Found, not registered", 15 s auto-refresh. Register/edit form
+    `/systems/register` and `/systems/{id}/edit` (prefill from container, shared-licence warning, launch
+    world). No separate detail page: the expanded row is the detail view (user's UI choice).
+  - Overview page: registered, running, in session, players online.
+  - 88/88 tests pass on SQLite and MySQL 8.4. Tested in the browser against MySQL with busybox stand-ins
+    for Foundry (no Foundry on this computer).
+  - Not verified: the `/api/status` field names (`active`, `version`, `world`, `system`, `systemVersion`,
+    `users`) against Foundry 14.371's source. Check them on the machine with the Foundry test stack.
 
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
@@ -75,21 +90,13 @@ Plan:
 - CI pipeline is postponed until after the deadline.
 
 ## Next step
-1. On `feature/running-instances` (draft PR #6, stacked on #5): the first shipped part, agreed 2026-12-10:
-   - `Planetarium.Docker` project, Docker API through `Docker.DotNet.Enhanced` (DOCKER_HOST: the socket
-     proxy in production, the local socket in development).
-   - Discovery: containers from the `felddy/foundryvtt` image plus any with a `planetarium.managed` label.
-     Running ones are asked for `GET /api/status` on the `foundry` network (version, active world,
-     players); verify the fields against 14.371's source first. Only `FOUNDRY_HOSTNAME` and
-     `FOUNDRY_WORLD` are read from a container's environment; nothing else from it is stored or shown.
-   - `/systems`: registered instances with live status (search with LIKE, sorting, paging, licence via
-     LEFT JOIN) plus "Found, not registered" with a Register button. Refreshes on load, on a button and
-     every 15 s while open.
-   - Register form (prefilled from the container), detail page `/systems/{id}` with worlds, edit, delete.
-   - Start, stop and restart buttons: `DockerController : IInstanceController`.
-   - README features and INSTALLATION.md updated, PR #6 out of draft.
-2. Then the course SQL (still due 2026-12-16): seed data, LIKE search + paging, JOINs, GROUP BY report,
-   VIEW, licence-sharing query. Fit them into the UI parts where they belong.
+1. User: review and merge PR #5 (data model), then PR #6 (running instances). Before merging #6, check
+   `/api/status` against a real Foundry 14.371 container (see "Not verified" above).
+2. Course SQL (due 2026-12-16), each put to the user first: seed data for all 14 tables
+   (`docs/sql/seed.sql`), a GROUP BY report (e.g. backups per system and month), a VIEW (e.g.
+   `v_instance_overview` built from the Systems search), the licence-sharing query, and the course report
+   (security: GRANTs/privileges, SQL injection with the `CASE` sorting as example, referential integrity).
+   The LIKE search, sorting, paging and JOINs are done (`InstanceQueries.Search`).
 3. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
 
