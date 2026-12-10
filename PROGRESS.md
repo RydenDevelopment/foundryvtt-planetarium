@@ -41,24 +41,36 @@
   to ghcr.io (`X.Y.Z`, `X.Y`, `latest`). Dockerfile cross-compiles; both platforms built locally and the
   amd64 image ran with SQLite (Connected, data owned by UID 1654).
 
+- Release 0.1.0 done (2026-12-07): PR #4 merged into `main`, tag `v0.1.0` published the image to
+  ghcr.io (package is public), `main` merged back into `develop`.
+
 ## In progress
-- `feature/publish-image` merged (PR #3). Release 0.1.0: `release/0.1.0` (CHANGELOG, pre-release notes
-  replaced) in PR #4 into `main`. After merge: tag `v0.1.0` (publishes the first image), make the ghcr.io
-  package public, merge `main` back into `develop`.
+- `feature/data-model` (from the user's `temp/data-model`, which can be deleted once this is merged):
+  the course data model in [docs/DATA-MODEL.md](docs/DATA-MODEL.md). Steps 1-3 (what is stored,
+  entities, relationships, ER diagram) are decided; step 4 (columns and types) is being drafted.
+
+## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
+The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
+sorting and paging, JOINs, a GROUP BY report, a VIEW, explicit and parameterised SQL from C#, security,
+design reasoning) come before every other increment. The user makes the design choices and must be able
+to explain them, so each decision is put to the user, never made silently.
+
+Plan:
+1. Day 1: DATA-MODEL steps 4-6 (columns and types, keys and constraints, normalisation), then EF
+   migrations for both providers and refreshed `docs/sql/*-schema.sql`.
+2. Day 2: seed data (`docs/sql/seed.sql`), the course queries (search with LIKE + paging, JOINs,
+   GROUP BY report, VIEW) and the C# repositories that run them (RawSql + Linq).
+3. Day 3: a small UI to demo it (Instances page with search and paging, Backups report) and the course
+   report (application description, security: privileges, SQL injection, referential integrity).
+- Scope: all 13 tables get a schema and seed data; C# code only where the criteria need it
+  (instances, licences, worlds, backups). Events, notifications and schedules stay schema + seed only.
+- CI pipeline is postponed until after the deadline.
 
 ## Next step
-1. Build structure, agreed order: (a) CI build pipeline (GitHub Actions, Linux + Windows, MySQL
-   service for the MySQL tests, plus a job that checks the `foundry-integration` secrets are set),
-   ((b) container image publishing is done, see above.)
-2. Then pick the next increment, e.g.:
-   - Instances view: list/add/edit Systems in the UI using the existing repositories.
-   - `Planetarium.Docker` project with `DockerController` via docker-socket-proxy (`DOCKER_HOST`).
-     Each instance gets a named volume; decide how its config.json (credentials, licence) reaches it:
-     a small secrets volume written by a helper container, or environment variables.
-   - Server migration (roadmap 1-4): inventory and full backup of the Linux server, then move one
-     instance onto the new setup. Check its Foundry version first: 14.371 migrates older worlds.
-   - Settings page: store Foundry credentials, pick a version from a list (e.g. the felddy image
-     tags on Docker Hub), direct download link as fallback.
+1. Finish DATA-MODEL step 4 with the user's decisions, then steps 5 and 6.
+2. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
+   the `foundry-integration` secrets), then the increments listed in the brief (Instances view,
+   `Planetarium.Docker`, server migration, Settings page).
 
 ## Decisions
 - EF Core only. Raw SQL mode runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`
