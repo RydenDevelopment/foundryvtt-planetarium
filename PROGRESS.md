@@ -104,6 +104,19 @@ Plan:
 3. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
 
+## Later (to-do)
+- Set in Planetarium what the Foundry test stack's files hold today (`deploy/testing/.env`,
+  `secrets/<service>.json`, `instances/<service>.env`): the foundryvtt.com login (or a timed download
+  URL), licence keys (Vault, stored encrypted in `secrets`), each system's admin key, hostname and
+  Foundry version, and the Cloudflare Tunnel token (Settings). Requested by the user 2026-12-10.
+- How the UI handles these when they aren't set:
+  - Show what's missing where it matters (on the system's row and its edit page, and a "needs setup"
+    count on the Overview), with a link to where it's set. Never fill in a made-up default.
+  - Actions that need a missing value (create a server, download Foundry, open the tunnel) say why
+    they can't run and what to set, instead of failing inside Docker.
+  - Say which values are optional and what happens without them (e.g. no licence key: Foundry asks
+    for one on first start; no hostname: only the local link is shown).
+
 ## Decisions
 - EF Core only. The SQL query mode (called `RawSql` until 2026-12-10, still accepted) runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`
   so the teacher can copy each query straight into a DB tool (see docs/COURSE-NOTES.md).
