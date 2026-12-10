@@ -40,6 +40,14 @@ A course requires MySQL and hand-written SQL. After the course: drop `QueryMode.
 - Hand-written SQL lives only in `src/Planetarium.Data/Repositories/Sql/Queries/<Table>.cs` (class `<Table>Queries`) as C# raw string literals.
   Rules: `@PascalCase` parameters, a `// SET @Param = ...;` comment above each query, snake_case
   identifiers, no backticks, and SQL that runs on both MySQL and SQLite. Provider-specific SQL goes in `ISqlDialect`.
+- Repositories: `IRepository<TEntity, TKey>` holds the shared CRUD (`GetById`, `GetPage`, `Add`, `Update`,
+  `Delete`; no "get all": pages are capped at `Paging.MaxPageSize`). Generic implementations:
+  `LinqRepository<TEntity, TKey>` (open generic) and `SqlRepository<TEntity, TKey, TQueries>`.
+  A CRUD-only entity needs only `Queries/<Table>.cs` implementing `ITableQueries` (pages ordered by key)
+  plus one DI line for the Sql mode. An entity with more needs `I<Entity>Repository : IRepository<...>`
+  and a Sql and Linq class extending the generic ones.
+- The Sql mode fills each `@Name` from the entity property with that name; `CreatedUtc` is set on insert
+  only, `UpdatedUtc` on every insert and update (`Repositories/Timestamps.cs`).
 - Every repository change needs both implementations (Sql + Linq); the shared tests in
   `RepositoryTestBase` must pass for both.
 - Schema changes: edit `PlanetariumDbContext`, then add a migration for each provider:
