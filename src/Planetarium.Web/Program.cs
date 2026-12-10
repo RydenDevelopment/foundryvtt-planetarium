@@ -8,6 +8,7 @@ builder.Services.AddRazorComponents()
 
 // Storage:Provider (MySql | Sqlite) and Storage:QueryMode (Sql | Linq) pick the implementation.
 builder.Services.AddPlanetariumData(builder.Configuration);
+builder.Services.AddScoped<Planetarium.Web.Services.ThemeService>();
 
 var app = builder.Build();
 

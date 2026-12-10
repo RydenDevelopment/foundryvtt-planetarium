@@ -1,17 +1,13 @@
-<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">Planetarium</a>
-    </div>
+<div class="brand">
+    <a href="">Planetarium</a>
 </div>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
-
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
-        </div>
-    </nav>
-</div>
+<nav class="menu" aria-label="Main">
+    <NavLink class="menu-item" href="" Match="NavLinkMatch.All">Overview</NavLink>
+    <NavLink class="menu-item" href="systems" title="Foundry servers">Systems</NavLink>
+    <NavLink class="menu-item" href="backups">Backups</NavLink>
+    <NavLink class="menu-item" href="vault" title="Licences and keys">Vault</NavLink>
+    <NavLink class="menu-item" href="events">Event log</NavLink>
+    <div class="menu-divider"></div>
+    <NavLink class="menu-item" href="settings">Settings</NavLink>
+</nav>

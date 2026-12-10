@@ -55,6 +55,7 @@ public static class DependencyInjection
                 // ...entities that only need CRUD use the generic one with their queries class.
                 services.AddSingleton<IRepository<Licence, int>, SqlRepository<Licence, int, LicenceQueries>>();
                 services.AddSingleton<IRepository<Secret, string>, SqlRepository<Secret, string, SecretQueries>>();
+                services.AddSingleton<IRepository<Setting, string>, SqlRepository<Setting, string, SettingQueries>>();
                 break;
 
             case QueryMode.Linq:

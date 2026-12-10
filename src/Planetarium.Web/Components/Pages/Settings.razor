@@ -1,0 +1,61 @@
+@page "/settings"
+@rendermode InteractiveServer
+@using Microsoft.Extensions.Options
+@using Planetarium.Data
+@using Planetarium.Web.Services
+@inject ThemeService Theme
+@inject IJSRuntime JS
+@inject IOptions<StorageOptions> Storage
+
+<PageTitle>Settings · Planetarium</PageTitle>
+
+<h1>Settings</h1>
+
+<section class="settings-section">
+    <h2 class="h5">Theme</h2>
+    <p class="text-body-secondary">Saved in Planetarium, so every device shows the same theme.</p>
+    <div class="btn-group" role="group" aria-label="Theme">
+        @foreach (var choice in Enum.GetValues<ThemeChoice>())
+        {
+            var id = $"theme-{choice}";
+            <input type="radio" class="btn-check" name="theme" id="@id" autocomplete="off"
+                   checked="@(current == choice)" @onchange="() => SetThemeAsync(choice)" />
+            <label class="btn btn-outline-secondary" for="@id">@Label(choice)</label>
+        }
+    </div>
+    @if (saved)
+    {
+        <span class="ms-3 text-success small">Saved</span>
+    }
+</section>
+
+<section class="settings-section">
+    <h2 class="h5">Storage</h2>
+    <dl class="row mb-0">
+        <dt class="col-sm-3">Database</dt>
+        <dd class="col-sm-9">@Storage.Value.Provider</dd>
+        <dt class="col-sm-3">Query mode</dt>
+        <dd class="col-sm-9">@Storage.Value.QueryMode</dd>
+    </dl>
+</section>
+
+@code {
+    private ThemeChoice current;
+    private bool saved;
+
+    protected override async Task OnInitializedAsync() => current = await Theme.GetAsync();
+
+    private async Task SetThemeAsync(ThemeChoice choice)
+    {
+        current = choice;
+        await Theme.SetAsync(choice);
+        await JS.InvokeVoidAsync("planetariumTheme.apply", choice.ToString().ToLowerInvariant());
+        saved = true;
+    }
+
+    private static string Label(ThemeChoice choice) => choice switch
+    {
+        ThemeChoice.Auto => "Match system",
+        _ => choice.ToString(),
+    };
+}

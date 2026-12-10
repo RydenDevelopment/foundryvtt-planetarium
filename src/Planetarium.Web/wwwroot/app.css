@@ -1,15 +1,36 @@
+/* Theme colours. Bootstrap's own data-bs-theme="dark|light" does the rest; these add
+   Planetarium's night-sky tones. A new theme (fantasy, sci-fi) is one more block like these. */
+:root, [data-bs-theme=light] {
+    --pl-sidebar-bg: #eef1f8;
+    --pl-sidebar-fg: #1c2233;
+    --pl-sidebar-muted: #4d5670;
+    --pl-sidebar-hover: #e2e7f3;
+    --pl-sidebar-active: #d6ddef;
+    --pl-border: #d9deea;
+    --pl-row-detail-bg: #f6f8fc;
+}
+
+[data-bs-theme=dark] {
+    --bs-body-bg: #0b1020;
+    --bs-body-color: #d5dbea;
+    --bs-tertiary-bg: #121a30;
+    --bs-border-color: #24304d;
+    --pl-sidebar-bg: #0e1527;
+    --pl-sidebar-fg: #eef1fa;
+    --pl-sidebar-muted: #9aa5c2;
+    --pl-sidebar-hover: #172039;
+    --pl-sidebar-active: #1f2a4a;
+    --pl-border: #1f2942;
+    --pl-row-detail-bg: #10172b;
+}
+
 html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
-a, .btn-link {
-    color: #006bb7;
-}
-
-.btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
+.page-subtitle {
+    color: var(--bs-secondary-color);
+    margin-top: -0.4rem;
 }
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
