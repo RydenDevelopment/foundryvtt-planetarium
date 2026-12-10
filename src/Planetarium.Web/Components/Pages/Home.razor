@@ -1,7 +1,7 @@
 @page "/"
 @rendermode InteractiveServer
 @inject IInstanceRepository Instances
-@inject IFoundryDiscovery Discovery
+@inject Planetarium.Web.Services.FoundryOverview Live
 
 <PageTitle>Overview · Planetarium</PageTitle>
 
@@ -64,23 +64,14 @@ else
             return;
         }
 
-        try
+        var live = await Live.LoadAsync();
+        dockerError = live.DockerError;
+        if (dockerError is null)
         {
-            var containers = await Discovery.FindAsync();
-            running = containers.Count(c => c.State == ContainerState.Running);
-            inSession = containers.Count(c => c.Status?.WorldActive == true);
-            players = containers.Sum(c => c.Status?.WorldActive == true ? c.Status.Players : 0);
-            foreach (var container in containers)
-            {
-                if (await Instances.GetByServiceNameAsync(container.Name) is null)
-                {
-                    unregistered++;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            dockerError = ex.Message;
+            running = live.Containers.Count(c => c.State == ContainerState.Running);
+            inSession = live.Containers.Count(c => c.Status?.WorldActive == true);
+            players = live.Containers.Sum(c => c.Status?.WorldActive == true ? c.Status.Players : 0);
+            unregistered = live.Unregistered.Count;
         }
     }
 }

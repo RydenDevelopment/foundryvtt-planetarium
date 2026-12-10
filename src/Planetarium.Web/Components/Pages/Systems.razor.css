@@ -37,23 +37,6 @@
     background: var(--pl-row-detail-bg);
 }
 
-.detail-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-    gap: 1rem 2rem;
-    padding: 0.25rem 0 0.75rem;
-}
-
-.detail-list {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 0.15rem 1rem;
-}
-
-    .detail-list dd {
-        margin: 0;
-    }
-
 .detail-actions {
     display: flex;
     flex-wrap: wrap;

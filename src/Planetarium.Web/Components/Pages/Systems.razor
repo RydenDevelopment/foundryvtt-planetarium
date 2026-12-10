@@ -1,11 +1,11 @@
 @page "/systems"
 @rendermode InteractiveServer
 @implements IAsyncDisposable
+@using Planetarium.Web.Services
 @inject IInstanceRepository Instances
 @inject IWorldRepository WorldRepository
-@inject IFoundryDiscovery Discovery
+@inject FoundryOverview Live
 @inject IInstanceController Controller
-@inject NavigationManager Navigation
 
 <PageTitle>Systems · Planetarium</PageTitle>
 
@@ -18,7 +18,6 @@
         <input class="form-control" type="search" placeholder="Search name or hostname" aria-label="Search systems"
                @bind="searchText" @bind:event="oninput" @bind:after="SearchChangedAsync" />
         <button class="btn btn-outline-secondary" @onclick="RefreshAsync" title="Refreshes every 15 seconds">Refresh</button>
-        <a class="btn btn-primary" href="systems/register">Register</a>
     </div>
 </div>
 
@@ -29,10 +28,10 @@
         <button type="button" class="btn-close" aria-label="Close" @onclick="() => message = null"></button>
     </div>
 }
-@if (dockerError is not null)
+@if (live.DockerError is not null)
 {
     <div class="alert alert-warning" role="alert">
-        Docker can't be reached, so live status is unknown. @dockerError
+        Docker can't be reached, so live status is unknown. @live.DockerError
     </div>
 }
 
@@ -53,45 +52,48 @@ else
                     <th class="text-end">Players</th>
                     <SortHeader Title="Version" Sort="InstanceSort.FoundryVersion" Current="sort" Descending="descending" OnSort="SortAsync" />
                     <SortHeader Title="Licence" Sort="InstanceSort.Licence" Current="sort" Descending="descending" OnSort="SortAsync" />
-                    <SortHeader Title="Worlds" Sort="InstanceSort.Worlds" Current="sort" Descending="descending" OnSort="SortAsync" CssClass="text-end" />
+                    <th>Worlds</th>
                 </tr>
             </thead>
             <tbody>
                 @if (result.Items.Count == 0)
                 {
                     <tr><td colspan="8" class="text-body-secondary">
-                        @(string.IsNullOrWhiteSpace(searchText) ? "No systems registered yet. Register one of the containers found below, or a new one." : "No systems match your search.")
+                        @(string.IsNullOrWhiteSpace(searchText) ? "No systems registered yet. Register one of the Foundry containers found below." : "No systems match your search.")
                     </td></tr>
                 }
                 @foreach (var system in result.Items)
                 {
-                    var container = ContainerFor(system.ServiceName);
+                    var container = live.For(system.ServiceName);
                     var status = container?.Status;
                     var open = expanded.Contains(system.Id);
                     <tr class="system-row @(open ? "open" : "")" @onclick="() => ToggleAsync(system.Id)">
                         <td class="expand-col"><span class="chevron" aria-hidden="true">@(open ? "▾" : "▸")</span></td>
                         <td>
                             <div class="fw-medium">@system.Name</div>
-                            <div class="small text-body-secondary">@(system.Hostname ?? system.ServiceName)</div>
+                            <SystemLinks Hostname="@system.Hostname" PublishedPort="container?.PublishedPort" />
                         </td>
-                        <td><SystemStatusBadge Container="container" DockerReachable="dockerError is null" /></td>
+                        <td><SystemStatusBadge Container="container" DockerReachable="live.DockerError is null" /></td>
                         <td>
                             @if (status is { WorldActive: true })
                             {
                                 <div>@status.World</div>
                                 <div class="small text-body-secondary">Game system: @status.GameSystem</div>
                             }
-                            else
+                            else if (status is { Reachable: true })
                             {
                                 <span class="text-body-secondary">None</span>
                             }
                         </td>
-                        <td class="text-end">@(status?.WorldActive == true ? status.Players : "")</td>
+                        <td class="text-end">@(status is { WorldActive: true } ? status.Players : "")</td>
                         <td>
-                            @system.FoundryVersion
-                            @if (status?.Version is { } live && live != system.FoundryVersion)
+                            @if (string.IsNullOrEmpty(system.FoundryVersion))
                             {
-                                <div class="small text-warning" title="The running container reports another version">runs @live</div>
+                                <NotAvailable Text="Unknown" Reason="The container doesn't say, and Foundry isn't answering" />
+                            }
+                            else
+                            {
+                                @system.FoundryVersion
                             }
                         </td>
                         <td>
@@ -102,74 +104,58 @@ else
                             else
                             {
                                 @system.LicenceLabel
+                                @if (sharedLicences.Contains(system.LicenceLabel))
+                                {
+                                    <div class="small text-warning">shared</div>
+                                }
                             }
                         </td>
-                        <td class="text-end">@system.WorldCount</td>
+                        <td><NotAvailable Reason="Reading worlds from Foundry comes in a later part" /></td>
                     </tr>
                     @if (open)
                     {
                         <tr class="system-detail">
                             <td></td>
                             <td colspan="7">
-                                <div class="detail-grid">
-                                    <section>
-                                        <h2 class="h6">Worlds</h2>
-                                        @if (!worldsBySystem.TryGetValue(system.Id, out var worlds))
-                                        {
-                                            <p class="text-body-secondary small">Loading…</p>
-                                        }
-                                        else if (worlds.Count == 0)
-                                        {
-                                            <p class="text-body-secondary small">No worlds recorded yet. Reading worlds from Foundry comes in a later part.</p>
-                                        }
-                                        else
-                                        {
-                                            <ul class="list-unstyled mb-0">
-                                                @foreach (var world in worlds)
-                                                {
-                                                    <li class="@(world.ArchivedUtc is null ? "" : "text-body-secondary")">
-                                                        @world.Title
-                                                        @if (world.Title == system.LaunchWorldTitle) { <span class="badge text-bg-light ms-1">launches on start</span> }
-                                                        @if (status?.WorldActive == true && status.World == world.FoundryId) { <span class="badge text-bg-success ms-1">running</span> }
-                                                        @if (world.ArchivedUtc is not null) { <span class="small ms-1">(archived)</span> }
-                                                    </li>
-                                                }
-                                            </ul>
-                                        }
-                                    </section>
-                                    <section>
-                                        <h2 class="h6">Container</h2>
-                                        @if (container is null)
-                                        {
-                                            <p class="small text-body-secondary mb-0">No container named <code>@system.ServiceName</code>.</p>
-                                        }
-                                        else
-                                        {
-                                            <dl class="small mb-0 detail-list">
-                                                <dt>Name</dt><dd><code>@container.Name</code></dd>
-                                                <dt>Image</dt><dd><code>@container.Image</code></dd>
-                                                <dt>Docker</dt><dd>@container.StateText</dd>
-                                            </dl>
-                                        }
-                                    </section>
-                                </div>
-                                <div class="detail-actions">
-                                    @if (container is not null)
+                                <section class="mb-3">
+                                    <h2 class="h6">Worlds</h2>
+                                    @if (!worldsBySystem.TryGetValue(system.Id, out var worlds) || worlds.Count == 0)
                                     {
-                                        @if (container.State == ContainerState.Running)
-                                        {
-                                            <button class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="() => ControlAsync(system, Action.Restart)">Restart</button>
-                                            <button class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="() => ControlAsync(system, Action.Stop)">Stop</button>
-                                        }
-                                        else
-                                        {
-                                            <button class="btn btn-sm btn-outline-success" disabled="@busy" @onclick="() => ControlAsync(system, Action.Start)">Start</button>
-                                        }
+                                        <NotAvailable Text="Not read yet. Reading worlds from Foundry comes in a later part." />
+                                    }
+                                    else
+                                    {
+                                        <ul class="list-unstyled mb-0">
+                                            @foreach (var world in worlds)
+                                            {
+                                                <li class="@(world.ArchivedUtc is null ? "" : "text-body-secondary")">
+                                                    @world.Title
+                                                    @if (world.Title == system.LaunchWorldTitle) { <span class="badge text-bg-light ms-1">launches on start</span> }
+                                                    @if (status?.WorldActive == true && status.World == world.FoundryId) { <span class="badge text-bg-success ms-1">running</span> }
+                                                    @if (world.ArchivedUtc is not null) { <span class="small ms-1">(archived)</span> }
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                </section>
+                                <div class="detail-actions">
+                                    @if (container is null)
+                                    {
+                                        <span class="small text-body-secondary">Its container isn't on this Docker host.</span>
+                                    }
+                                    else if (container.State == ContainerState.Running)
+                                    {
+                                        <button class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="() => ControlAsync(system, Action.Restart)">Restart</button>
+                                        <button class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="() => ControlAsync(system, Action.Stop)">Stop</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-outline-success" disabled="@busy" @onclick="() => ControlAsync(system, Action.Start)">Start</button>
                                     }
                                     <a class="btn btn-sm btn-outline-secondary" href="@($"systems/{system.Id}/edit")">Edit</a>
                                     @if (confirmDelete == system.Id)
                                     {
-                                        <span class="small ms-2">Remove @system.Name from Planetarium? The container and its data stay.</span>
+                                        <span class="small ms-2">Remove @system.Name from Planetarium? The server and its data stay.</span>
                                         <button class="btn btn-sm btn-danger" @onclick="() => DeleteAsync(system)">Remove</button>
                                         <button class="btn btn-sm btn-link" @onclick="() => confirmDelete = null">Cancel</button>
                                     }
@@ -198,18 +184,19 @@ else
         }
     </div>
 
-    @if (unregistered.Count > 0)
+    @if (live.Unregistered.Count > 0)
     {
         <h2 class="h5 mt-4">Found, not registered</h2>
-        <p class="text-body-secondary small">Foundry containers on this Docker host that Planetarium doesn't know yet.</p>
+        <p class="text-body-secondary small">Foundry servers on this Docker host that Planetarium doesn't watch yet.</p>
         <ul class="list-group found-list">
-            @foreach (var container in unregistered)
+            @foreach (var container in live.Unregistered)
             {
                 <li class="list-group-item">
                     <div>
                         <span class="fw-medium">@container.Name</span>
                         <SystemStatusBadge Container="container" />
-                        <div class="small text-body-secondary"><code>@container.Image</code> @(container.Hostname is null ? "" : $"· {container.Hostname}")</div>
+                        <span class="small text-body-secondary ms-2">@(container.Version is null ? "" : $"Foundry {container.Version}")</span>
+                        <SystemLinks Hostname="@container.Hostname" PublishedPort="container.PublishedPort" />
                     </div>
                     <a class="btn btn-sm btn-outline-primary" href="@($"systems/register?container={Uri.EscapeDataString(container.Name)}")">Register</a>
                 </li>
@@ -224,15 +211,14 @@ else
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(15);
 
     private PagedResult<InstanceOverview>? result;
-    private IReadOnlyList<FoundryContainer> containers = [];
-    private List<FoundryContainer> unregistered = [];
+    private LiveState live = new([], [], null);
+    private HashSet<string> sharedLicences = [];
     private readonly HashSet<int> expanded = [];
     private readonly Dictionary<int, IReadOnlyList<World>> worldsBySystem = [];
     private string? searchText;
     private InstanceSort sort = InstanceSort.Name;
     private bool descending;
     private int pageNumber = 1;
-    private string? dockerError;
     private string? message;
     private bool messageIsError;
     private bool busy;
@@ -272,6 +258,17 @@ else
 
     private async Task RefreshAsync()
     {
+        // Live state first: it also brings stored versions up to date before the list is read.
+        live = await Live.LoadAsync(stop.Token);
+        await LoadListAsync();
+        foreach (var id in expanded)
+        {
+            worldsBySystem[id] = await WorldRepository.GetByInstanceAsync(id);
+        }
+    }
+
+    private async Task LoadListAsync()
+    {
         result = await Instances.SearchAsync(new InstanceSearch(searchText, sort, descending, pageNumber));
         if (result.Items.Count == 0 && pageNumber > 1)
         {
@@ -279,52 +276,27 @@ else
             result = await Instances.SearchAsync(new InstanceSearch(searchText, sort, descending, pageNumber));
         }
 
-        try
-        {
-            containers = await Discovery.FindAsync(stop.Token);
-            dockerError = null;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            containers = [];
-            dockerError = ex.Message;
-        }
-
-        unregistered = [];
-        foreach (var container in containers)
-        {
-            if (await Instances.GetByServiceNameAsync(container.Name) is null)
-            {
-                unregistered.Add(container);
-            }
-        }
-
-        foreach (var id in expanded)
-        {
-            worldsBySystem[id] = await WorldRepository.GetByInstanceAsync(id);
-        }
+        sharedLicences = result.Items.Where(i => i.LicenceLabel is not null)
+            .GroupBy(i => i.LicenceLabel!).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
     }
-
-    private FoundryContainer? ContainerFor(string serviceName) =>
-        containers.FirstOrDefault(c => c.Name.Equals(serviceName, StringComparison.OrdinalIgnoreCase));
 
     private async Task SearchChangedAsync()
     {
         pageNumber = 1;
-        result = await Instances.SearchAsync(new InstanceSearch(searchText, sort, descending, pageNumber));
+        await LoadListAsync();
     }
 
     private async Task SortAsync(InstanceSort column)
     {
         descending = column == sort && !descending;
         sort = column;
-        result = await Instances.SearchAsync(new InstanceSearch(searchText, sort, descending, pageNumber));
+        await LoadListAsync();
     }
 
     private async Task GoToAsync(int target)
     {
         pageNumber = target;
-        result = await Instances.SearchAsync(new InstanceSearch(searchText, sort, descending, pageNumber));
+        await LoadListAsync();
     }
 
     private async Task ToggleAsync(int id)

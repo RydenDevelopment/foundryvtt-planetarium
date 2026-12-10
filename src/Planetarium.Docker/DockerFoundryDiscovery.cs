@@ -49,8 +49,12 @@ public sealed class DockerFoundryDiscovery(
             FoundryContainerRules.EnvironmentValue(environment, "FOUNDRY_HOSTNAME"),
             FoundryContainerRules.EnvironmentValue(environment, "FOUNDRY_WORLD"),
             FoundryContainerRules.IsManaged(container.Labels),
+            PublishedPort(container),
             status);
     }
+
+    private int? PublishedPort(ContainerListResponse container) =>
+        container.Ports?.FirstOrDefault(p => p.PrivatePort == options.Value.FoundryPort && p.PublicPort > 0)?.PublicPort;
 
     /// <summary>
     /// Where Foundry may answer: by container name on the shared network (Planetarium in Docker),

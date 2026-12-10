@@ -12,6 +12,7 @@ builder.Services.AddPlanetariumData(builder.Configuration);
 // Docker:Host (or DOCKER_HOST) points at the Docker API; Foundry containers are found through it.
 builder.Services.AddPlanetariumDocker(builder.Configuration);
 builder.Services.AddScoped<Planetarium.Web.Services.ThemeService>();
+builder.Services.AddScoped<Planetarium.Web.Services.FoundryOverview>();
 
 var app = builder.Build();
 

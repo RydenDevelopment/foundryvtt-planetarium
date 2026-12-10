@@ -12,12 +12,12 @@
 
 <h1>@(IsEdit ? $"Edit {form.Name}" : "Register a system")</h1>
 <p class="page-subtitle">
-    @(IsEdit ? "Planetarium's record of this Foundry server." : "Add a Foundry server Planetarium should watch. The container itself isn't changed.")
+    @(IsEdit ? "Planetarium's record of this Foundry server." : "Let Planetarium watch this Foundry server. The server itself isn't changed.")
 </p>
 
-@if (notFound)
+@if (problem is not null)
 {
-    <div class="alert alert-warning">That system doesn't exist. <a href="systems">Back to Systems</a></div>
+    <div class="alert alert-warning">@problem <a href="systems">Back to Systems</a></div>
 }
 else if (loaded)
 {
@@ -31,30 +31,22 @@ else if (loaded)
         </div>
 
         <div class="mb-3">
-            <label class="form-label" for="service">Container name</label>
-            <InputText id="service" class="form-control" @bind-Value="form.ServiceName" placeholder="frostmaiden" />
-            <div class="form-text">The Docker container's name. Planetarium finds the server's live status by it.</div>
-            <ValidationMessage For="() => form.ServiceName" />
-        </div>
-
-        <div class="mb-3">
             <label class="form-label" for="hostname">Hostname <span class="text-body-secondary">(optional)</span></label>
             <InputText id="hostname" class="form-control" @bind-Value="form.Hostname" placeholder="frostmaiden.example.com" />
+            <div class="form-text">The public address players use. Without one, the server is linked through its local port.</div>
             <ValidationMessage For="() => form.Hostname" />
         </div>
 
         <div class="row">
             <div class="col-sm-6 mb-3">
                 <label class="form-label" for="version">Foundry version</label>
-                <InputText id="version" class="form-control" @bind-Value="form.FoundryVersion" placeholder="14.371" />
-                <ValidationMessage For="() => form.FoundryVersion" />
+                <input id="version" class="form-control" readonly value="@(string.IsNullOrEmpty(version) ? "Unknown" : version)" />
+                <div class="form-text">Read from the server.</div>
             </div>
             <div class="col-sm-6 mb-3">
                 <label class="form-label" for="mode">Mode</label>
-                <InputSelect id="mode" class="form-select" @bind-Value="form.Mode">
-                    <option value="@InstanceMode.Dedicated">Dedicated: one world</option>
-                    <option value="@InstanceMode.Rotating">Rotating: worlds take turns</option>
-                </InputSelect>
+                <input id="mode" class="form-control" readonly value="Dedicated: one world" />
+                <div class="form-text">Rotating worlds come in a later part.</div>
             </div>
         </div>
 
@@ -83,14 +75,21 @@ else if (loaded)
         {
             <div class="mb-3">
                 <label class="form-label" for="launch">Launch world</label>
-                <InputSelect id="launch" class="form-select" @bind-Value="form.LaunchWorldId">
-                    <option value="">None</option>
-                    @foreach (var world in worlds.Where(w => w.ArchivedUtc is null))
-                    {
-                        <option value="@world.Id">@world.Title</option>
-                    }
-                </InputSelect>
-                <div class="form-text">The world the server opens when it starts.</div>
+                @if (worlds.Any(w => w.ArchivedUtc is null))
+                {
+                    <InputSelect id="launch" class="form-select" @bind-Value="form.LaunchWorldId">
+                        <option value="">None</option>
+                        @foreach (var world in worlds.Where(w => w.ArchivedUtc is null))
+                        {
+                            <option value="@world.Id">@world.Title</option>
+                        }
+                    </InputSelect>
+                    <div class="form-text">The world the server opens when it starts.</div>
+                }
+                else
+                {
+                    <div><NotAvailable Text="Worlds not read yet. Reading worlds from Foundry comes in a later part." /></div>
+                }
             </div>
         }
 
@@ -109,19 +108,21 @@ else if (loaded)
 @code {
     [Parameter] public int? Id { get; set; }
 
-    /// <summary>Prefills the form from a found container (the "Register" button on the Systems page).</summary>
+    /// <summary>The found container to register (the "Register" button on the Systems page).</summary>
     [SupplyParameterFromQuery(Name = "container")] public string? ContainerName { get; set; }
 
     private bool IsEdit => Id is not null;
 
     private readonly SystemModel form = new();
     private Instance? existing;
+    private string serviceName = "";
+    private string version = "";
     private List<Licence> licences = [];
     private List<Instance> others = [];
     private IReadOnlyList<World> worlds = [];
     private bool loaded;
-    private bool notFound;
     private bool saving;
+    private string? problem;
     private string? error;
 
     private List<string>? SharedWith => form.LicenceId is { } id
@@ -139,54 +140,69 @@ else if (loaded)
             existing = await Instances.GetByIdAsync(id);
             if (existing is null)
             {
-                notFound = true;
+                problem = "That system doesn't exist.";
                 return;
             }
 
             form.CopyFrom(existing);
+            (serviceName, version) = (existing.ServiceName, existing.FoundryVersion);
             worlds = await WorldRepository.GetByInstanceAsync(id);
         }
-        else if (!string.IsNullOrWhiteSpace(ContainerName))
+        else
         {
-            await PrefillFromContainerAsync(ContainerName);
+            await LoadContainerAsync();
         }
 
-        loaded = true;
+        loaded = problem is null;
     }
 
-    private async Task PrefillFromContainerAsync(string name)
+    /// <summary>Registering always starts from a found container: its name, hostname and version come from it.</summary>
+    private async Task LoadContainerAsync()
     {
-        form.Name = name;
-        form.ServiceName = name;
+        if (string.IsNullOrWhiteSpace(ContainerName))
+        {
+            problem = "Pick a Foundry server under \"Found, not registered\" on the Systems page.";
+            return;
+        }
+
+        FoundryContainer? container;
         try
         {
-            var container = (await Discovery.FindAsync()).FirstOrDefault(c => c.Name == name);
-            form.Hostname = container?.Hostname;
-            form.FoundryVersion = container?.ImageVersion ?? container?.Status?.Version ?? "";
+            container = (await Discovery.FindAsync()).FirstOrDefault(c => c.Name == ContainerName);
         }
-        catch
+        catch (Exception ex)
         {
-            // Docker unreachable: the user fills in the rest.
+            problem = $"Docker can't be reached: {ex.Message}";
+            return;
         }
+
+        if (container is null)
+        {
+            problem = "That Foundry server isn't on this Docker host any more.";
+            return;
+        }
+
+        if (await Instances.GetByServiceNameAsync(container.Name) is { } owner)
+        {
+            problem = $"This server is already registered as {owner.Name}.";
+            return;
+        }
+
+        serviceName = container.Name;
+        version = container.Version ?? "";
+        form.Name = container.Name;
+        form.Hostname = container.Hostname;
     }
 
     private async Task SaveAsync()
     {
         error = null;
-        var serviceName = form.ServiceName.Trim();
-        var owner = await Instances.GetByServiceNameAsync(serviceName);
-        if (owner is not null && owner.Id != Id)
-        {
-            error = $"{owner.Name} already uses the container name {serviceName}.";
-            return;
-        }
-
         saving = true;
         try
         {
             if (existing is null)
             {
-                var instance = new Instance { Name = "", ServiceName = "", FoundryVersion = "" };
+                var instance = new Instance { Name = "", ServiceName = serviceName, FoundryVersion = version };
                 form.CopyTo(instance);
                 await Instances.AddAsync(instance);
             }
@@ -208,40 +224,27 @@ else if (loaded)
         }
     }
 
-    /// <summary>The form's fields, with the same limits as the database columns.</summary>
+    /// <summary>The fields you can change, with the same limits as the database columns.</summary>
     private sealed class SystemModel
     {
         [Required(ErrorMessage = "Enter a name."), StringLength(200)]
         public string Name { get; set; } = "";
 
-        [Required(ErrorMessage = "Enter the container name."), StringLength(63)]
-        [RegularExpression("^[a-zA-Z0-9][a-zA-Z0-9_.-]*$", ErrorMessage = "Use letters, digits, '-', '_' or '.', as Docker does.")]
-        public string ServiceName { get; set; } = "";
-
         [StringLength(253)]
+        [RegularExpression(@"^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$", ErrorMessage = "A hostname such as frostmaiden.example.com, without https://.")]
         public string? Hostname { get; set; }
-
-        [Required(ErrorMessage = "Enter the Foundry version."), StringLength(20)]
-        [RegularExpression(@"^\d+(\.\d+)*$", ErrorMessage = "A version such as 14.371.")]
-        public string FoundryVersion { get; set; } = "";
-
-        public InstanceMode Mode { get; set; } = InstanceMode.Dedicated;
 
         public int? LicenceId { get; set; }
 
         public int? LaunchWorldId { get; set; }
 
         public void CopyFrom(Instance i) =>
-            (Name, ServiceName, Hostname, FoundryVersion, Mode, LicenceId, LaunchWorldId) =
-            (i.Name, i.ServiceName, i.Hostname, i.FoundryVersion, i.Mode, i.LicenceId, i.LaunchWorldId);
+            (Name, Hostname, LicenceId, LaunchWorldId) = (i.Name, i.Hostname, i.LicenceId, i.LaunchWorldId);
 
         public void CopyTo(Instance i)
         {
             i.Name = Name.Trim();
-            i.ServiceName = ServiceName.Trim();
             i.Hostname = string.IsNullOrWhiteSpace(Hostname) ? null : Hostname.Trim();
-            i.FoundryVersion = FoundryVersion.Trim();
-            i.Mode = Mode;
             i.LicenceId = LicenceId;
             i.LaunchWorldId = LaunchWorldId;
         }

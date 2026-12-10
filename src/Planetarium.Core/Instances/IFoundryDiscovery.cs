@@ -17,6 +17,7 @@ public interface IFoundryDiscovery
 /// <param name="Hostname">The container's FOUNDRY_HOSTNAME, if set.</param>
 /// <param name="LaunchWorld">The container's FOUNDRY_WORLD (the world it launches on start), if set.</param>
 /// <param name="IsManaged">True if it carries the planetarium.managed label (created by Planetarium).</param>
+/// <param name="PublishedPort">The port on the Docker host that leads to Foundry, if one is published.</param>
 /// <param name="Status">What Foundry itself reports; null if the container isn't running.</param>
 public sealed record FoundryContainer(
     string Id,
@@ -28,7 +29,12 @@ public sealed record FoundryContainer(
     string? Hostname,
     string? LaunchWorld,
     bool IsManaged,
-    FoundryStatus? Status);
+    int? PublishedPort,
+    FoundryStatus? Status)
+{
+    /// <summary>The Foundry version: what Foundry reports if it answers, else the image's. Null if neither is known.</summary>
+    public string? Version => Status?.Version ?? ImageVersion;
+}
 
 public enum ContainerState
 {
