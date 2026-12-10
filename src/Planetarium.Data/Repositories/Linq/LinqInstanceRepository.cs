@@ -53,6 +53,9 @@ public sealed class LinqInstanceRepository(IDbContextFactory<PlanetariumDbContex
         existing.Hostname = instance.Hostname;
         existing.FoundryVersion = instance.FoundryVersion;
         existing.Mode = instance.Mode;
+        existing.LicenceId = instance.LicenceId;
+        existing.AdminKeySecret = instance.AdminKeySecret;
+        existing.LaunchWorldId = instance.LaunchWorldId;
         await db.SaveChangesAsync(ct);
         return true;
     }
@@ -60,7 +63,13 @@ public sealed class LinqInstanceRepository(IDbContextFactory<PlanetariumDbContex
     public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(ct);
-        // Worlds are removed by the ON DELETE CASCADE foreign key.
-        return await db.Instances.Where(i => i.Id == id).ExecuteDeleteAsync(ct) > 0;
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        // The launch world's foreign key is RESTRICT, so clear it first. Worlds, jobs and schedules
+        // are then removed by ON DELETE CASCADE.
+        await db.Instances.Where(i => i.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.LaunchWorldId, (int?)null), ct);
+        var deleted = await db.Instances.Where(i => i.Id == id).ExecuteDeleteAsync(ct);
+        await transaction.CommitAsync(ct);
+        return deleted > 0;
     }
 }

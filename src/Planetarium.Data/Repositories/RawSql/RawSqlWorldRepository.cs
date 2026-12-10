@@ -36,9 +36,7 @@ public sealed class RawSqlWorldRepository(
             db.Param("@InstanceId", world.InstanceId),
             db.Param("@FoundryId", world.FoundryId),
             db.Param("@Title", world.Title),
-            db.Param("@GameSystem", world.GameSystem),
-            db.Param("@IsActive", world.IsActive),
-            db.Param("@LastPlayedUtc", world.LastPlayedUtc),
+            db.Param("@ArchivedUtc", world.ArchivedUtc),
         ], ct);
         return world;
     }
@@ -49,11 +47,8 @@ public sealed class RawSqlWorldRepository(
         var affected = await db.Database.ExecuteSqlRawAsync(WorldQueries.Update,
         [
             db.Param("@Id", world.Id),
-            db.Param("@FoundryId", world.FoundryId),
             db.Param("@Title", world.Title),
-            db.Param("@GameSystem", world.GameSystem),
-            db.Param("@IsActive", world.IsActive),
-            db.Param("@LastPlayedUtc", world.LastPlayedUtc),
+            db.Param("@ArchivedUtc", world.ArchivedUtc),
         ], ct);
         return affected > 0;
     }
@@ -61,27 +56,10 @@ public sealed class RawSqlWorldRepository(
     public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(ct);
-        var affected = await db.Database.ExecuteSqlRawAsync(WorldQueries.Delete, [db.Param("@Id", id)], ct);
-        return affected > 0;
-    }
-
-    public async Task<bool> SetActiveAsync(int worldId, CancellationToken ct = default)
-    {
-        await using var db = await contextFactory.CreateDbContextAsync(ct);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-
-        var instanceId = await db.ScalarAsync(WorldQueries.GetInstanceIdOfWorld, [db.Param("@WorldId", worldId)], ct);
-        if (instanceId is null)
-        {
-            return false;
-        }
-
-        await db.Database.ExecuteSqlRawAsync(WorldQueries.SetActive,
-        [
-            db.Param("@InstanceId", Convert.ToInt32(instanceId)),
-            db.Param("@WorldId", worldId),
-        ], ct);
+        await db.Database.ExecuteSqlRawAsync(WorldQueries.ClearAsLaunchWorld, [db.Param("@Id", id)], ct);
+        var affected = await db.Database.ExecuteSqlRawAsync(WorldQueries.Delete, [db.Param("@Id", id)], ct);
         await transaction.CommitAsync(ct);
-        return true;
+        return affected > 0;
     }
 }

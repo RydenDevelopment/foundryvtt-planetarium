@@ -13,7 +13,7 @@ public sealed class LinqWorldRepository(IDbContextFactory<PlanetariumDbContext> 
         await using var db = await contextFactory.CreateDbContextAsync(ct);
         return await db.Worlds.AsNoTracking()
             .Where(w => w.InstanceId == instanceId)
-            .OrderByDescending(w => w.IsActive)
+            .OrderBy(w => w.ArchivedUtc == null ? 0 : 1)
             .ThenBy(w => w.Title)
             .ToListAsync(ct);
     }
@@ -41,11 +41,8 @@ public sealed class LinqWorldRepository(IDbContextFactory<PlanetariumDbContext> 
             return false;
         }
 
-        existing.FoundryId = world.FoundryId;
         existing.Title = world.Title;
-        existing.GameSystem = world.GameSystem;
-        existing.IsActive = world.IsActive;
-        existing.LastPlayedUtc = world.LastPlayedUtc;
+        existing.ArchivedUtc = world.ArchivedUtc;
         await db.SaveChangesAsync(ct);
         return true;
     }
@@ -53,25 +50,12 @@ public sealed class LinqWorldRepository(IDbContextFactory<PlanetariumDbContext> 
     public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(ct);
-        return await db.Worlds.Where(w => w.Id == id).ExecuteDeleteAsync(ct) > 0;
-    }
-
-    public async Task<bool> SetActiveAsync(int worldId, CancellationToken ct = default)
-    {
-        await using var db = await contextFactory.CreateDbContextAsync(ct);
-        var world = await db.Worlds.SingleOrDefaultAsync(w => w.Id == worldId, ct);
-        if (world is null)
-        {
-            return false;
-        }
-
-        var siblings = await db.Worlds.Where(w => w.InstanceId == world.InstanceId).ToListAsync(ct);
-        foreach (var sibling in siblings)
-        {
-            sibling.IsActive = sibling.Id == worldId;
-        }
-
-        await db.SaveChangesAsync(ct);
-        return true;
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        // The launch world's foreign key is RESTRICT, so stop pointing at this world first.
+        await db.Instances.Where(i => i.LaunchWorldId == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.LaunchWorldId, (int?)null), ct);
+        var deleted = await db.Worlds.Where(w => w.Id == id).ExecuteDeleteAsync(ct);
+        await transaction.CommitAsync(ct);
+        return deleted > 0;
     }
 }

@@ -85,18 +85,19 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Name = name ?? serviceName,
         ServiceName = serviceName,
         Hostname = $"{serviceName}.example.com",
-        FoundryVersion = "13.348",
+        FoundryVersion = "14.371",
         Mode = InstanceMode.Dedicated,
     };
 
-    protected static World NewWorld(int instanceId, string foundryId, bool isActive = false) => new()
+    protected static World NewWorld(int instanceId, string foundryId, DateTime? archivedUtc = null) => new()
     {
         InstanceId = instanceId,
         FoundryId = foundryId,
         Title = foundryId,
-        GameSystem = "dnd5e",
-        IsActive = isActive,
+        ArchivedUtc = archivedUtc,
     };
+
+    private static readonly DateTime SomeTime = new(2026, 12, 1, 18, 0, 0, DateTimeKind.Utc);
 
     [SkippableFact]
     public async Task Add_then_GetById_returns_the_instance()
@@ -137,13 +138,13 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     public async Task Update_changes_the_stored_values()
     {
         var instance = await Instances.AddAsync(NewInstance("dev"));
-        instance.FoundryVersion = "13.351";
+        instance.FoundryVersion = "14.372";
         instance.Mode = InstanceMode.Rotating;
 
         Assert.True(await Instances.UpdateAsync(instance));
 
         var loaded = await Instances.GetByIdAsync(instance.Id);
-        Assert.Equal("13.351", loaded!.FoundryVersion);
+        Assert.Equal("14.372", loaded!.FoundryVersion);
         Assert.Equal(InstanceMode.Rotating, loaded.Mode);
     }
 
@@ -170,47 +171,87 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     }
 
     [SkippableFact]
-    public async Task Worlds_are_listed_active_first_then_by_title()
+    public async Task Worlds_are_listed_existing_first_then_archived_each_by_title()
     {
         var instance = await Instances.AddAsync(NewInstance("rotating"));
         await Worlds.AddAsync(NewWorld(instance.Id, "b-world"));
-        await Worlds.AddAsync(NewWorld(instance.Id, "c-world", isActive: true));
+        await Worlds.AddAsync(NewWorld(instance.Id, "a-archived", archivedUtc: SomeTime));
+        await Worlds.AddAsync(NewWorld(instance.Id, "c-world"));
         await Worlds.AddAsync(NewWorld(instance.Id, "a-world"));
 
         var worlds = await Worlds.GetByInstanceAsync(instance.Id);
 
-        Assert.Equal(["c-world", "a-world", "b-world"], worlds.Select(w => w.FoundryId));
+        Assert.Equal(["a-world", "b-world", "c-world", "a-archived"], worlds.Select(w => w.FoundryId));
     }
 
     [SkippableFact]
-    public async Task SetActive_makes_exactly_one_world_active()
-    {
-        var instance = await Instances.AddAsync(NewInstance("rotating"));
-        var first = await Worlds.AddAsync(NewWorld(instance.Id, "first", isActive: true));
-        var second = await Worlds.AddAsync(NewWorld(instance.Id, "second"));
-
-        Assert.True(await Worlds.SetActiveAsync(second.Id));
-
-        Assert.False((await Worlds.GetByIdAsync(first.Id))!.IsActive);
-        Assert.True((await Worlds.GetByIdAsync(second.Id))!.IsActive);
-        Assert.False(await Worlds.SetActiveAsync(999));
-    }
-
-    [SkippableFact]
-    public async Task World_update_and_delete()
+    public async Task World_update_renames_and_archives_then_delete()
     {
         var instance = await Instances.AddAsync(NewInstance("dev"));
         var world = await Worlds.AddAsync(NewWorld(instance.Id, "test-world"));
         world.Title = "Renamed";
-        world.LastPlayedUtc = new DateTime(2026, 12, 1, 18, 0, 0, DateTimeKind.Utc);
+        world.ArchivedUtc = SomeTime;
 
         Assert.True(await Worlds.UpdateAsync(world));
         var loaded = await Worlds.GetByIdAsync(world.Id);
         Assert.Equal("Renamed", loaded!.Title);
-        Assert.Equal(world.LastPlayedUtc, loaded.LastPlayedUtc);
+        Assert.Equal(SomeTime, loaded.ArchivedUtc);
 
         Assert.True(await Worlds.DeleteAsync(world.Id));
         Assert.Null(await Worlds.GetByIdAsync(world.Id));
+        Assert.False(await Worlds.DeleteAsync(world.Id));
+    }
+
+    [SkippableFact]
+    public async Task Launch_world_can_be_one_of_the_instances_own_worlds()
+    {
+        var instance = await Instances.AddAsync(NewInstance("frostmaiden"));
+        var world = await Worlds.AddAsync(NewWorld(instance.Id, "rime-of-the-frostmaiden"));
+        instance.LaunchWorldId = world.Id;
+
+        Assert.True(await Instances.UpdateAsync(instance));
+
+        Assert.Equal(world.Id, (await Instances.GetByIdAsync(instance.Id))!.LaunchWorldId);
+    }
+
+    [SkippableFact]
+    public async Task Launch_world_of_another_instance_is_rejected_by_the_database()
+    {
+        var strahd = await Instances.AddAsync(NewInstance("strahd"));
+        var frostmaiden = await Instances.AddAsync(NewInstance("frostmaiden"));
+        var frostWorld = await Worlds.AddAsync(NewWorld(frostmaiden.Id, "rime-of-the-frostmaiden"));
+        strahd.LaunchWorldId = frostWorld.Id;
+
+        await Assert.ThrowsAnyAsync<Exception>(() => Instances.UpdateAsync(strahd));
+
+        Assert.Null((await Instances.GetByIdAsync(strahd.Id))!.LaunchWorldId);
+    }
+
+    [SkippableFact]
+    public async Task Delete_instance_with_a_launch_world_deletes_it_and_its_worlds()
+    {
+        var instance = await Instances.AddAsync(NewInstance("strahd"));
+        var world = await Worlds.AddAsync(NewWorld(instance.Id, "curse-of-strahd"));
+        instance.LaunchWorldId = world.Id;
+        await Instances.UpdateAsync(instance);
+
+        Assert.True(await Instances.DeleteAsync(instance.Id));
+
+        Assert.Null(await Instances.GetByIdAsync(instance.Id));
+        Assert.Null(await Worlds.GetByIdAsync(world.Id));
+    }
+
+    [SkippableFact]
+    public async Task Delete_launch_world_clears_it_on_the_instance()
+    {
+        var instance = await Instances.AddAsync(NewInstance("strahd"));
+        var world = await Worlds.AddAsync(NewWorld(instance.Id, "curse-of-strahd"));
+        instance.LaunchWorldId = world.Id;
+        await Instances.UpdateAsync(instance);
+
+        Assert.True(await Worlds.DeleteAsync(world.Id));
+
+        Assert.Null((await Instances.GetByIdAsync(instance.Id))!.LaunchWorldId);
     }
 }
 

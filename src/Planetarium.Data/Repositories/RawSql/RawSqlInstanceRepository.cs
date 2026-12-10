@@ -50,6 +50,8 @@ public sealed class RawSqlInstanceRepository(
             db.Param("@Hostname", instance.Hostname),
             db.Param("@FoundryVersion", instance.FoundryVersion),
             db.Param("@Mode", instance.Mode.ToString()),
+            db.Param("@LicenceId", instance.LicenceId),
+            db.Param("@AdminKeySecret", instance.AdminKeySecret),
             db.Param("@CreatedUtc", instance.CreatedUtc),
         ], ct);
         return instance;
@@ -66,6 +68,9 @@ public sealed class RawSqlInstanceRepository(
             db.Param("@Hostname", instance.Hostname),
             db.Param("@FoundryVersion", instance.FoundryVersion),
             db.Param("@Mode", instance.Mode.ToString()),
+            db.Param("@LicenceId", instance.LicenceId),
+            db.Param("@AdminKeySecret", instance.AdminKeySecret),
+            db.Param("@LaunchWorldId", instance.LaunchWorldId),
         ], ct);
         return affected > 0;
     }
@@ -74,7 +79,7 @@ public sealed class RawSqlInstanceRepository(
     {
         await using var db = await contextFactory.CreateDbContextAsync(ct);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlRawAsync(InstanceQueries.DeleteWorlds, [db.Param("@Id", id)], ct);
+        await db.Database.ExecuteSqlRawAsync(InstanceQueries.ClearLaunchWorld, [db.Param("@Id", id)], ct);
         var affected = await db.Database.ExecuteSqlRawAsync(InstanceQueries.Delete, [db.Param("@Id", id)], ct);
         await transaction.CommitAsync(ct);
         return affected > 0;

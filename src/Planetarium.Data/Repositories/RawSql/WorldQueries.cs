@@ -8,17 +8,18 @@ namespace Planetarium.Data.Repositories.RawSql;
 /// </summary>
 public static class WorldQueries
 {
+    // Existing worlds first, archived ones last, each group by title.
     // SET @InstanceId = 1;
     public const string GetByInstance = """
-        SELECT id, instance_id, foundry_id, title, game_system, is_active, last_played_utc
+        SELECT id, instance_id, foundry_id, title, archived_utc
         FROM worlds
         WHERE instance_id = @InstanceId
-        ORDER BY is_active DESC, title;
+        ORDER BY CASE WHEN archived_utc IS NULL THEN 0 ELSE 1 END, title;
         """;
 
     // SET @Id = 1;
     public const string GetById = """
-        SELECT id, instance_id, foundry_id, title, game_system, is_active, last_played_utc
+        SELECT id, instance_id, foundry_id, title, archived_utc
         FROM worlds
         WHERE id = @Id;
         """;
@@ -26,50 +27,35 @@ public static class WorldQueries
     // SET @InstanceId = 1;
     // SET @FoundryId = 'rime-of-the-frostmaiden';
     // SET @Title = 'Rime of the Frostmaiden';
-    // SET @GameSystem = 'dnd5e';
-    // SET @IsActive = 1;
-    // SET @LastPlayedUtc = NULL;
+    // SET @ArchivedUtc = NULL;
     public const string Insert = """
-        INSERT INTO worlds (instance_id, foundry_id, title, game_system, is_active, last_played_utc)
-        VALUES (@InstanceId, @FoundryId, @Title, @GameSystem, @IsActive, @LastPlayedUtc);
+        INSERT INTO worlds (instance_id, foundry_id, title, archived_utc)
+        VALUES (@InstanceId, @FoundryId, @Title, @ArchivedUtc);
         """;
 
+    // Only the title and archive time change; a world is matched on its Foundry id, which never changes.
     // SET @Id = 1;
-    // SET @FoundryId = 'rime-of-the-frostmaiden';
     // SET @Title = 'Rime of the Frostmaiden';
-    // SET @GameSystem = 'dnd5e';
-    // SET @IsActive = 1;
-    // SET @LastPlayedUtc = UTC_TIMESTAMP();
+    // SET @ArchivedUtc = UTC_TIMESTAMP();
     public const string Update = """
         UPDATE worlds
-        SET foundry_id = @FoundryId,
-            title = @Title,
-            game_system = @GameSystem,
-            is_active = @IsActive,
-            last_played_utc = @LastPlayedUtc
+        SET title = @Title,
+            archived_utc = @ArchivedUtc
         WHERE id = @Id;
+        """;
+
+    // Run ClearAsLaunchWorld and Delete together in one transaction: the launch world's foreign
+    // key is RESTRICT, so an instance must stop pointing at the world before it can be deleted.
+    // SET @Id = 1;
+    public const string ClearAsLaunchWorld = """
+        UPDATE instances
+        SET launch_world_id = NULL
+        WHERE launch_world_id = @Id;
         """;
 
     // SET @Id = 1;
     public const string Delete = """
         DELETE FROM worlds
         WHERE id = @Id;
-        """;
-
-    // Step 1 of "set active world": find the world's instance.
-    // SET @WorldId = 2;
-    public const string GetInstanceIdOfWorld = """
-        SELECT instance_id
-        FROM worlds
-        WHERE id = @WorldId;
-        """;
-
-    // Step 2: mark that world active and every other world of the instance inactive.
-    // SET @InstanceId = 1;
-    // SET @WorldId = 2;
-    public const string SetActive = """
-        UPDATE worlds
-        SET is_active = CASE WHEN id = @WorldId THEN 1 ELSE 0 END
-        WHERE instance_id = @InstanceId;
         """;
 }
