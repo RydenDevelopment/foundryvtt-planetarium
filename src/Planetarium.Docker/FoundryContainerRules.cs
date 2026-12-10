@@ -1,0 +1,62 @@
+namespace Planetarium.Docker;
+
+/// <summary>The rules for recognising and reading a Foundry container. Pure functions, so they are easy to test.</summary>
+public static class FoundryContainerRules
+{
+    public const string FoundryImage = "felddy/foundryvtt";
+    public const string ManagedLabel = "planetarium.managed";
+    public const string VersionLabel = "planetarium.foundry-version";
+
+    /// <summary>The only environment variables Planetarium reads. Others (such as passwords) are never read.</summary>
+    public static readonly IReadOnlyList<string> ReadEnvironment = ["FOUNDRY_HOSTNAME", "FOUNDRY_WORLD"];
+
+    /// <summary>A Foundry container: from the felddy/foundryvtt image, or labelled planetarium.managed=true.</summary>
+    public static bool IsFoundry(string image, IDictionary<string, string>? labels) =>
+        IsManaged(labels) || ImageName(image).Equals(FoundryImage, StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsManaged(IDictionary<string, string>? labels) =>
+        labels is not null && labels.TryGetValue(ManagedLabel, out var value)
+        && value.Equals("true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The version label if set, otherwise the image tag ("14.371"), unless the tag is "latest" or missing.</summary>
+    public static string? Version(string image, IDictionary<string, string>? labels)
+    {
+        if (labels is not null && labels.TryGetValue(VersionLabel, out var label) && !string.IsNullOrWhiteSpace(label))
+        {
+            return label;
+        }
+
+        var tag = ImageTag(image);
+        return tag is null || tag.Equals("latest", StringComparison.OrdinalIgnoreCase) ? null : tag;
+    }
+
+    /// <summary>One value from Docker's "KEY=value" environment list, or null.</summary>
+    public static string? EnvironmentValue(IEnumerable<string>? environment, string key)
+    {
+        var prefix = key + "=";
+        var entry = environment?.FirstOrDefault(e => e.StartsWith(prefix, StringComparison.Ordinal));
+        var value = entry?[prefix.Length..];
+        return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+
+    /// <summary>"docker.io/felddy/foundryvtt:14.371" becomes "felddy/foundryvtt".</summary>
+    public static string ImageName(string image)
+    {
+        var name = image.Split('@')[0];
+        var lastSlash = name.LastIndexOf('/');
+        var colon = name.LastIndexOf(':');
+        if (colon > lastSlash)
+        {
+            name = name[..colon];
+        }
+
+        return name.StartsWith("docker.io/", StringComparison.OrdinalIgnoreCase) ? name["docker.io/".Length..] : name;
+    }
+
+    private static string? ImageTag(string image)
+    {
+        var name = image.Split('@')[0];
+        var colon = name.LastIndexOf(':');
+        return colon > name.LastIndexOf('/') ? name[(colon + 1)..] : null;
+    }
+}
