@@ -19,7 +19,8 @@ All hand-written SQL is in one folder:
 | `SqlDialect.cs` | The only MySQL-specific statement (`SELECT LAST_INSERT_ID();`) |
 | `RawSqlInstanceRepository.cs`, `RawSqlWorldRepository.cs` | The C# code that runs the queries |
 
-The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`.
+The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`; the design behind it is in
+[DATA-MODEL.md](DATA-MODEL.md).
 
 ## Running a query in MySQL Workbench / DBeaver
 Each query is a plain SQL string between `"""` markers, with `@Name` parameters.
@@ -44,6 +45,7 @@ Connect to `127.0.0.1:3306`, database `planetarium`, user and password from `.en
 
 ## Transactions
 These operations run several statements in one transaction:
-- Deleting an instance: `DeleteWorlds`, then `Delete`.
-- Setting the active world: `GetInstanceIdOfWorld`, then `SetActive`.
+- Deleting an instance: `InstanceQueries.ClearLaunchWorld`, then `Delete`. The worlds, jobs and backup
+  schedules are then removed by `ON DELETE CASCADE`; backups and events keep their rows (`SET NULL`).
+- Deleting a world: `WorldQueries.ClearAsLaunchWorld`, then `Delete`.
 - Every INSERT is followed by `SELECT LAST_INSERT_ID();` on the same connection to get the new id.

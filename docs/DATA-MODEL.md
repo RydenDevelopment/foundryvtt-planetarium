@@ -202,10 +202,10 @@ erDiagram
         string key_secret FK
     }
     secrets {
-        string key PK
+        string name PK
     }
     settings {
-        string key PK
+        string name PK
     }
     jobs {
         int id PK
@@ -305,7 +305,7 @@ Removed compared with the skeleton: `is_active`, `game_system` and `last_played_
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
-| key | varchar(100) | no | e.g. `licence/1/key`, `instance/frostmaiden/admin-key` |
+| name | varchar(100) | no | e.g. `licence/1/key`, `instance/frostmaiden/admin-key` (`key` is reserved in MySQL, see step 7) |
 | value_encrypted | text | no | Encrypted by the app, never stored in plain text |
 | updated_utc | datetime(6) | no | |
 
@@ -313,7 +313,7 @@ Removed compared with the skeleton: `is_active`, `game_system` and `last_played_
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
-| key | varchar(100) | no | e.g. `backups.default_destination` |
+| name | varchar(100) | no | e.g. `backups.default_destination` |
 | value | varchar(2000) | no | Stored as text; the app converts it |
 | updated_utc | datetime(6) | no | |
 
@@ -444,7 +444,7 @@ Destinations are chosen per schedule (one, several or all) through the junction 
 ### Primary keys
 - Every entity table has a surrogate key `id int AUTO_INCREMENT`. Names and Foundry ids can change
   (a world's title, an instance's name); an id never does, so foreign keys never need updating.
-- `secrets` and `settings` use their text `key` as the primary key: the key is how the app looks a value
+- `secrets` and `settings` use their text `name` as the primary key: the name is how the app looks a value
   up, it never changes, and nothing else identifies the row.
 - Junction tables have a **composite primary key** of their two foreign keys, e.g.
   `PRIMARY KEY (backup_id, destination_id)`: one row per pair by definition, and a retry updates that row.
@@ -544,7 +544,7 @@ Target: **third normal form (3NF)** for every table, with the few deliberate exc
   destinations are rows in `backup_schedule_destinations`, not `"1,3,4"` in a column.
 - `backup_schedules.cron` and `backup_destinations.location` are each one value to the database (a cron
   expression, a path or rclone `remote:path`); the database never needs a part of them on its own.
-- `secrets.key` (e.g. `licence/1/key`) follows a naming pattern, but nothing reads meaning out of it:
+- `secrets.name` (e.g. `licence/1/key`) follows a naming pattern, but nothing reads meaning out of it:
   tables refer to a secret through a foreign key, so the pattern is only for people.
 
 ### Second normal form: no column depends on only part of a composite key
@@ -575,3 +575,31 @@ settings are added and removed with app versions without a schema change, and on
 - **3NF everywhere**, except the four documented exceptions above.
 - **Backups keep both `instance_id` and `world_id`**; the app keeps them consistent.
 - **Copy status stays, guarded by `CHECK`s** that tie it to its timestamps.
+
+## 7. SQL
+
+### Schema (done 2026-12-10)
+The model is built with EF Core and created by the `DataModelV1` migration for each provider; the result
+is in [docs/sql/mysql-schema.sql](sql/mysql-schema.sql) and [docs/sql/sqlite-schema.sql](sql/sqlite-schema.sql).
+Verified on MySQL 8.4 and SQLite: every repository test passes in both query modes on both databases,
+and a 0.1.0 database with data upgrades cleanly.
+
+Changes and findings while building it:
+- **`key` became `name`** in `secrets` and `settings`: `key` is a reserved word in MySQL, and the SQL rules
+  forbid backticks.
+- **Deleting an instance** is now: clear `launch_world_id`, then delete the instance. Worlds, jobs and
+  schedules go by `ON DELETE CASCADE`; the old explicit "delete the worlds first" statement is gone.
+  Deleting a world first clears it as a launch world.
+- **The migrations are hand-edited in three places** (each marked with a comment in the migration):
+  - EF wanted to remove `AUTO_INCREMENT` from `instances.id`, because `id` is also part of the composite
+    launch-world foreign key. That change is removed, so `id` keeps it.
+  - EF guessed that `last_played_utc` was renamed to `archived_utc`. That would have marked every played
+    world as archived, so it is a drop and an add instead.
+  - `foundry_version` becomes `NOT NULL`: existing `NULL`s are set to `''` first, and no default is left.
+- **SQLite only:** rebuilding `instances` for the composite foreign key needs a unique index on
+  `worlds (instance_id, id)` before the old table is replaced, so the migration creates one first. After
+  the rebuild, SQLite's `instances.id` is a plain `INTEGER PRIMARY KEY` without `AUTOINCREMENT`: ids are
+  still generated, but SQLite may reuse the highest id after it is deleted.
+
+### Still to do
+Test data, search with `LIKE` and paging, JOINs, a `GROUP BY` report and a view.
