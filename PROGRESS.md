@@ -111,7 +111,9 @@ Plan:
 - UI (2026-12-10): left sidebar menu with Overview, the instances page, Backups, Vault (licences and keys),
   Event log and Settings; unbuilt pages show a short "coming soon" note. Themed names only where they
   can't be confused with Foundry terms: "System" is dropped for instances (clashes with Foundry's game
-  systems); the new name is still open. Instances are table rows that expand to show their worlds (an
+  systems). Kept as "Systems" for now (user, 2026-12-10), with the subtitle "Foundry servers" and the
+  world's column always labelled "Game system"; revisit if it proves unclear (Realm or Station were the
+  candidates; Cluster was rejected because it means several machines in IT). Instances are table rows that expand to show their worlds (an
   instance holds several worlds, each with its own game system), with search, sorting and paging.
   Themes: dark by default unless the OS asks for light; light now; fantasy and sci-fi in a later part.
   The chosen theme is stored in the settings table (same on every device).
