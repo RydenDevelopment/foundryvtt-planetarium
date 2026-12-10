@@ -108,6 +108,13 @@ Plan:
   Production publishes no ports (Cloudflare Tunnel); `compose.local.yaml` is for local testing only.
   Secrets go in per-instance JSON files mounted as the image's config.json, never in env vars or Git.
 - License: MIT (2026-12-07). Chosen so future paid modules can stay closed-source next to an open core.
+- UI (2026-12-10): left sidebar menu with Overview, the instances page, Backups, Vault (licences and keys),
+  Event log and Settings; unbuilt pages show a short "coming soon" note. Themed names only where they
+  can't be confused with Foundry terms: "System" is dropped for instances (clashes with Foundry's game
+  systems); the new name is still open. Instances are table rows that expand to show their worlds (an
+  instance holds several worlds, each with its own game system), with search, sorting and paging.
+  Themes: dark by default unless the OS asks for light; light now; fantasy and sci-fi in a later part.
+  The chosen theme is stored in the settings table (same on every device).
 - Running instances (2026-12-10): Foundry containers are recognised by image (`felddy/foundryvtt`) plus
   the `planetarium.managed` label; Docker is reached with `Docker.DotNet.Enhanced` (the maintained fork;
   the original `Docker.DotNet` has had no release since 2023); live status refreshes every 15 s; the
