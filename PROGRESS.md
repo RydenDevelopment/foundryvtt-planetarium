@@ -73,8 +73,9 @@
     found stand-ins on the `foundry` network through the socket proxy (by label and by image name),
     saved registers and edits to MySQL, and started/stopped a container. This found and fixed a
     missing `blazor.web.js` in the image (`RequiresAspNetWebAssets` in Planetarium.Web.csproj).
-  - Not verified: the `/api/status` field names (`active`, `version`, `world`, `system`, `systemVersion`,
-    `users`) against Foundry 14.371's source. Check them on the machine with the Foundry test stack.
+  - Verified against real Foundry 14.371 (2026-12-10, `server/views/api.mjs`): `/api/status` returns
+    `active` and `version`, plus `world`, `system`, `systemVersion`, `users` and `uptime` while a world
+    runs. The real Foundry test stack (deploy/testing) runs on this computer now.
 
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
@@ -94,8 +95,7 @@ Plan:
 - CI pipeline is postponed until after the deadline.
 
 ## Next step
-1. User: review and merge PR #5 (data model), then PR #6 (running instances). Before merging #6, check
-   `/api/status` against a real Foundry 14.371 container (see "Not verified" above).
+1. User: review and merge PR #5 (data model), then PR #6 (running instances).
 2. Course SQL (due 2026-12-16), each put to the user first: seed data for all 14 tables
    (`docs/sql/seed.sql`), a GROUP BY report (e.g. backups per system and month), a VIEW (e.g.
    `v_instance_overview` built from the Systems search), the licence-sharing query, and the course report
