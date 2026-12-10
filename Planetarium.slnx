@@ -7,5 +7,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Planetarium.Data.Tests/Planetarium.Data.Tests.csproj" />
+    <Project Path="tests/Planetarium.Docker.Tests/Planetarium.Docker.Tests.csproj" />
   </Folder>
 </Solution>

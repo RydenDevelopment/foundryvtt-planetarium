@@ -18,12 +18,20 @@ public static class FoundryContainerRules
         labels is not null && labels.TryGetValue(ManagedLabel, out var value)
         && value.Equals("true", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The version label if set, otherwise the image tag ("14.371"), unless the tag is "latest" or missing.</summary>
+    /// <summary>
+    /// The version label if set; otherwise the tag of the felddy/foundryvtt image ("14.371"), unless it is
+    /// "latest" or missing. Another image's tag says nothing about Foundry, so it is never used.
+    /// </summary>
     public static string? Version(string image, IDictionary<string, string>? labels)
     {
         if (labels is not null && labels.TryGetValue(VersionLabel, out var label) && !string.IsNullOrWhiteSpace(label))
         {
             return label;
+        }
+
+        if (!ImageName(image).Equals(FoundryImage, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
         }
 
         var tag = ImageTag(image);
