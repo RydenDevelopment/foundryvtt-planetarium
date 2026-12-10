@@ -1,4 +1,4 @@
-namespace Planetarium.Data.Repositories.RawSql;
+namespace Planetarium.Data.Repositories.Sql;
 
 /// <summary>
 /// The few statements that differ between MySQL and SQLite. Everything else in the

@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Planetarium.Core.Domain;
 using Planetarium.Core.Repositories;
-using Planetarium.Data.Repositories.RawSql.Queries;
+using Planetarium.Data.Repositories.Sql.Queries;
 
-namespace Planetarium.Data.Repositories.RawSql;
+namespace Planetarium.Data.Repositories.Sql;
 
 /// <summary>Instance repository using the hand-written SQL in <see cref="InstanceQueries"/>.</summary>
-public sealed class RawSqlInstanceRepository(
+public sealed class SqlInstanceRepository(
     IDbContextFactory<PlanetariumDbContext> contextFactory,
     ISqlDialect dialect) : IInstanceRepository
 {

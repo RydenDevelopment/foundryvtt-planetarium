@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Planetarium.Core.Repositories;
 using Planetarium.Data.Repositories.Linq;
-using Planetarium.Data.Repositories.RawSql;
+using Planetarium.Data.Repositories.Sql;
 
 namespace Planetarium.Data;
 
@@ -12,12 +12,12 @@ public static class DependencyInjection
 {
     /// <summary>
     /// Registers the database and repositories. Reads "Storage:Provider" (MySql | Sqlite)
-    /// and "Storage:QueryMode" (RawSql | Linq) once, at startup.
+    /// and "Storage:QueryMode" (Sql | Linq) once, at startup.
     /// Connection strings: "ConnectionStrings:MySql" / "ConnectionStrings:Sqlite".
     /// </summary>
     public static IServiceCollection AddPlanetariumData(this IServiceCollection services, IConfiguration configuration)
     {
-        var options = configuration.GetSection(StorageOptions.SectionName).Get<StorageOptions>() ?? new StorageOptions();
+        var options = StorageOptions.Read(configuration);
         services.AddSingleton(Options.Create(options));
 
         switch (options.Provider)
@@ -46,9 +46,9 @@ public static class DependencyInjection
 
         switch (options.QueryMode)
         {
-            case QueryMode.RawSql:
-                services.AddSingleton<IInstanceRepository, RawSqlInstanceRepository>();
-                services.AddSingleton<IWorldRepository, RawSqlWorldRepository>();
+            case QueryMode.Sql:
+                services.AddSingleton<IInstanceRepository, SqlInstanceRepository>();
+                services.AddSingleton<IWorldRepository, SqlWorldRepository>();
                 break;
 
             case QueryMode.Linq:

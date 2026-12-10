@@ -4,18 +4,18 @@ Planetarium can run every database query as hand-written SQL (for the course) or
 The switch is `Storage:QueryMode` in `src/Planetarium.Web/appsettings.json`:
 
 ```json
-"Storage": { "Provider": "MySql", "QueryMode": "RawSql" }
+"Storage": { "Provider": "MySql", "QueryMode": "Sql" }
 ```
 
 ## Where to find the SQL
-Everything for the raw SQL mode is in `src/Planetarium.Data/Repositories/RawSql/`.
+Everything for the SQL mode is in `src/Planetarium.Data/Repositories/Sql/`.
 The SQL itself is in its `Queries` folder, one file per table:
 
 | File | Contents |
 |---|---|
 | `Queries/Instance.cs` | Queries for the `instances` table (class `InstanceQueries`) |
 | `Queries/World.cs` | Queries for the `worlds` table (class `WorldQueries`) |
-| `RawSqlInstanceRepository.cs`, `RawSqlWorldRepository.cs` | The C# code that runs the queries with parameters |
+| `SqlInstanceRepository.cs`, `SqlWorldRepository.cs` | The C# code that runs the queries with parameters |
 | `SqlDialect.cs` | The only statement that differs per database (`SELECT LAST_INSERT_ID();` on MySQL) |
 
 The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`; the design behind it is in

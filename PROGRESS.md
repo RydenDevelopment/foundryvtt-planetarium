@@ -61,7 +61,7 @@ Plan:
 1. Day 1: DATA-MODEL steps 4-6 (columns and types, keys and constraints, normalisation), then EF
    migrations for both providers and refreshed `docs/sql/*-schema.sql`.
 2. Day 2: seed data (`docs/sql/seed.sql`), the course queries (search with LIKE + paging, JOINs,
-   GROUP BY report, VIEW) and the C# repositories that run them (RawSql + Linq).
+   GROUP BY report, VIEW) and the C# repositories that run them (Sql + Linq).
 3. Day 3: a small UI to demo it (Instances page with search and paging, Backups report) and the course
    report (application description, security: privileges, SQL injection, referential integrity).
 - Scope: all 13 tables get a schema and seed data; C# code only where the criteria need it
@@ -71,13 +71,13 @@ Plan:
 ## Next step
 1. Day 2: seed data (`docs/sql/seed.sql`, realistic, all 14 tables), then the course queries: instance
    search with `LIKE` + sorting + paging, backup history with JOINs, a `GROUP BY` backup report per
-   instance, a view (e.g. `v_instance_overview`), licence-sharing query; RawSql + Linq where C# runs them.
+   instance, a view (e.g. `v_instance_overview`), licence-sharing query; Sql + Linq where C# runs them.
 2. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets), then the increments listed in the brief (Instances view,
    `Planetarium.Docker`, server migration, Settings page).
 
 ## Decisions
-- EF Core only. Raw SQL mode runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`
+- EF Core only. The SQL query mode (called `RawSql` until 2026-12-10, still accepted) runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`
   so the teacher can copy each query straight into a DB tool (see docs/COURSE-NOTES.md).
 - EF Core migrations own the schema, one migration set per provider.
 - Query mode is a single global setting read at startup.

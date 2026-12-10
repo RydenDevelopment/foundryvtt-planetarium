@@ -9,7 +9,7 @@ using Planetarium.Data;
 namespace Planetarium.Data.Tests;
 
 /// <summary>
-/// The same tests run against every query mode and database, so the raw SQL and the
+/// The same tests run against every query mode and database, so the hand-written SQL and the
 /// LINQ implementations must behave the same.
 /// SQLite runs in memory, always. MySQL runs only when the environment variable
 /// PLANETARIUM_TEST_MYSQL holds a server connection string (no database; the user needs
@@ -255,10 +255,10 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     }
 }
 
-public sealed class RawSqlRepositoryTests() : RepositoryTestBase(QueryMode.RawSql);
+public sealed class SqlRepositoryTests() : RepositoryTestBase(QueryMode.Sql);
 
 public sealed class LinqRepositoryTests() : RepositoryTestBase(QueryMode.Linq);
 
-public sealed class MySqlRawSqlRepositoryTests() : RepositoryTestBase(QueryMode.RawSql, DatabaseProvider.MySql);
+public sealed class MySqlSqlRepositoryTests() : RepositoryTestBase(QueryMode.Sql, DatabaseProvider.MySql);
 
 public sealed class MySqlLinqRepositoryTests() : RepositoryTestBase(QueryMode.Linq, DatabaseProvider.MySql);

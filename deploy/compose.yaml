@@ -25,7 +25,7 @@ services:
     environment:
       TZ: ${TZ:-UTC}
       Storage__Provider: MySql
-      Storage__QueryMode: ${STORAGE_QUERYMODE:-RawSql}
+      Storage__QueryMode: ${STORAGE_QUERYMODE:-Sql}
       ConnectionStrings__MySql: server=mysql;port=3306;database=planetarium;user=planetarium;password=${MYSQL_PASSWORD:-planetarium}
       # Docker API, through the socket proxy (never the raw socket).
       DOCKER_HOST: tcp://docker-proxy:2375

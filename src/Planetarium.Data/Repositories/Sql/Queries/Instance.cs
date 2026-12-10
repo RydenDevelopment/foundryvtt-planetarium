@@ -1,7 +1,7 @@
-namespace Planetarium.Data.Repositories.RawSql.Queries;
+namespace Planetarium.Data.Repositories.Sql.Queries;
 
 /// <summary>
-/// SQL for the `instances` table, run by <see cref="RawSqlInstanceRepository"/>.
+/// SQL for the `instances` table, run by <see cref="SqlInstanceRepository"/>.
 /// Each query can be copied into MySQL Workbench / DBeaver as-is: run the SET lines
 /// in the comment above it first to give the @parameters a value.
 /// The same SQL also runs on SQLite.
