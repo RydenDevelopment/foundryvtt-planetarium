@@ -5,7 +5,7 @@ namespace Planetarium.Data;
 
 /// <summary>
 /// The model, shared by every provider. Table and column names are set explicitly
-/// in snake_case so the hand-written SQL in Repositories/RawSql matches the schema
+/// in snake_case so the hand-written SQL in Queries/ matches the schema
 /// and reads like plain SQL. The design and its reasons are in docs/DATA-MODEL.md.
 /// </summary>
 public abstract class PlanetariumDbContext(DbContextOptions options) : DbContext(options)

@@ -8,16 +8,21 @@ The switch is `Storage:QueryMode` in `src/Planetarium.Web/appsettings.json`:
 ```
 
 ## Where to find the SQL
-All hand-written SQL is in one folder:
+All hand-written SQL is in one folder, one file per table:
 
-`src/Planetarium.Data/Repositories/RawSql/`
+`src/Planetarium.Data/Queries/`
 
 | File | Contents |
 |---|---|
-| `InstanceQueries.cs` | Queries for the `instances` table |
-| `WorldQueries.cs` | Queries for the `worlds` table |
-| `SqlDialect.cs` | The only MySQL-specific statement (`SELECT LAST_INSERT_ID();`) |
-| `RawSqlInstanceRepository.cs`, `RawSqlWorldRepository.cs` | The C# code that runs the queries |
+| `Queries/Instance.cs` | Queries for the `instances` table (class `InstanceQueries`) |
+| `Queries/World.cs` | Queries for the `worlds` table (class `WorldQueries`) |
+
+The C# code that runs them, with the parameter values, is in `src/Planetarium.Data/Repositories/RawSql/`:
+
+| File | Contents |
+|---|---|
+| `RawSqlInstanceRepository.cs`, `RawSqlWorldRepository.cs` | Runs the queries with parameters |
+| `SqlDialect.cs` | The only statement that differs per database (`SELECT LAST_INSERT_ID();` on MySQL) |
 
 The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`; the design behind it is in
 [DATA-MODEL.md](DATA-MODEL.md).

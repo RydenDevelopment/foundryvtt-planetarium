@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Planetarium.Core.Domain;
 using Planetarium.Core.Repositories;
+using Planetarium.Data.Queries;
 
 namespace Planetarium.Data.Repositories.RawSql;
 
