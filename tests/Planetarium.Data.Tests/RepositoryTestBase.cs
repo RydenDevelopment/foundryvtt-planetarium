@@ -58,6 +58,7 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Secrets = services.GetRequiredService<IRepository<Secret, string>>();
         Settings = services.GetRequiredService<IRepository<Setting, string>>();
         Demo = services.GetRequiredService<Planetarium.Data.Demo.DemoData>();
+        Reports = services.GetRequiredService<IReportRepository>();
     }
 
     protected IInstanceRepository Instances { get; }
@@ -71,6 +72,8 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     protected IRepository<Setting, string> Settings { get; }
 
     protected Planetarium.Data.Demo.DemoData Demo { get; }
+
+    protected IReportRepository Reports { get; }
 
     // Migrate also creates the MySQL test database.
     public async Task InitializeAsync() => await services.MigratePlanetariumDatabaseAsync();
@@ -491,6 +494,51 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Assert.Null(await Settings.GetByIdAsync(Planetarium.Data.Demo.DemoData.MarkerSetting));
         Assert.Null(await Secrets.GetByIdAsync("demo/licence/main"));
         Assert.NotNull(await Instances.GetByIdAsync(before.Id));
+    }
+
+    [SkippableFact]
+    public async Task Reports_are_empty_without_data()
+    {
+        Assert.Empty(await Reports.BackupsPerSystemAsync());
+        Assert.Empty(await Reports.EventsPerSystemAsync());
+    }
+
+    [SkippableFact]
+    public async Task Backups_per_system_groups_the_backup_overview_view()
+    {
+        await Demo.LoadAsync();
+
+        var rows = await Reports.BackupsPerSystemAsync();
+
+        // Largest total first; the deleted system groups under the name its backup was made under.
+        Assert.Equal(
+            ["Kingmaker", "Curse of Strahd", "Rime of the Frostmaiden", "Tomb of Annihilation",
+             "Waterdeep: Dragon Heist", "One-shots", "Storm King's Thunder"],
+            rows.Select(r => r.SystemName));
+        Assert.Equal(new BackupsPerSystem(1002, "Curse of Strahd", 15, 1, 22_520_189_006, 1_501_345_934,
+            new DateTime(2026, 12, 8, 4, 1, 50, DateTimeKind.Utc), 1, 1), rows[1]);
+        Assert.Equal(new BackupsPerSystem(null, "Storm King's Thunder", 1, 0, 566_243_385, 566_243_385,
+            new DateTime(2026, 9, 3, 22, 3, 0, DateTimeKind.Utc), 0, 0), rows[6]);
+        Assert.Equal(77, rows.Sum(r => r.Backups));
+    }
+
+    [SkippableFact]
+    public async Task Events_per_system_counts_severities_and_failed_alerts()
+    {
+        await Demo.LoadAsync();
+
+        var rows = await Reports.EventsPerSystemAsync();
+
+        // Most errors first, then most warnings, then by name (NULL, Planetarium itself, sorts first).
+        Assert.Equal(
+            ["Kingmaker", "Curse of Strahd", null, "One-shots", "Rime of the Frostmaiden",
+             "Tomb of Annihilation", "Waterdeep: Dragon Heist"],
+            rows.Select(r => r.SystemName));
+        Assert.Equal(new EventsPerSystem(1004, "Kingmaker", 3, 2, 0, 1,
+            new DateTime(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc), 0), rows[0]);
+        Assert.Equal(new EventsPerSystem(1002, "Curse of Strahd", 3, 1, 2, 0,
+            new DateTime(2026, 11, 10, 4, 25, 0, DateTimeKind.Utc), 1), rows[1]);
+        Assert.Equal(12, rows.Sum(r => r.Events));
     }
 }
 
