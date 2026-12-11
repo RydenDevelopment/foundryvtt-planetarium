@@ -351,6 +351,90 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         await Instances.DeleteAsync(instance.Id);
         Assert.NotNull(await Licences.GetByIdAsync(licence.Id));
     }
+
+    [SkippableFact]
+    public async Task Search_joins_licence_and_launch_world_and_counts_worlds()
+    {
+        await Secrets.AddAsync(new Secret { Name = "licence/main/key", ValueEncrypted = "x" });
+        var licence = await Licences.AddAsync(new Licence { Label = "Main", KeySecret = "licence/main/key" });
+        var frost = await Instances.AddAsync(NewInstance("frostmaiden", "Rime of the Frostmaiden"));
+        await Instances.AddAsync(NewInstance("strahd", "Curse of Strahd"));
+        var rime = await Worlds.AddAsync(NewWorld(frost.Id, "rime"));
+        await Worlds.AddAsync(NewWorld(frost.Id, "side-quest"));
+        await Worlds.AddAsync(NewWorld(frost.Id, "old", archivedUtc: SomeTime));
+        frost.LicenceId = licence.Id;
+        frost.LaunchWorldId = rime.Id;
+        await Instances.UpdateAsync(frost);
+
+        var result = await Instances.SearchAsync(new InstanceSearch());
+
+        Assert.Equal(2, result.TotalCount);
+        var strahd = result.Items[0];
+        Assert.Equal(("Curse of Strahd", null, null, 0), (strahd.Name, strahd.LicenceLabel, strahd.LaunchWorldTitle, strahd.WorldCount));
+        var row = result.Items[1];
+        Assert.Equal(("Main", "rime", 2), (row.LicenceLabel, row.LaunchWorldTitle, row.WorldCount)); // archived not counted
+        Assert.Equal("frostmaiden.example.com", row.Hostname);
+    }
+
+    [SkippableFact]
+    public async Task Search_matches_name_service_name_or_hostname_ignoring_case()
+    {
+        await Instances.AddAsync(NewInstance("frostmaiden", "Rime of the Frostmaiden"));
+        await Instances.AddAsync(NewInstance("strahd", "Curse of Strahd"));
+        var hosted = NewInstance("dev", "Test bench");
+        hosted.Hostname = "sandbox.example.com";
+        await Instances.AddAsync(hosted);
+
+        async Task<string[]> Find(string text) =>
+            (await Instances.SearchAsync(new InstanceSearch(text))).Items.Select(i => i.ServiceName).ToArray();
+
+        Assert.Equal(["frostmaiden"], await Find("FROST"));
+        Assert.Equal(["strahd"], await Find("curse"));
+        Assert.Equal(["dev"], await Find("sandbox"));
+        Assert.Equal(3, (await Find("  ")).Length);
+        Assert.Empty(await Find("nothing"));
+    }
+
+    [SkippableFact]
+    public async Task Search_treats_wildcards_and_quotes_as_plain_text()
+    {
+        await Instances.AddAsync(NewInstance("plain", "Plain"));
+        await Instances.AddAsync(NewInstance("percent", "100% Fun"));
+        await Instances.AddAsync(NewInstance("under", "A_B"));
+        await Instances.AddAsync(NewInstance("quote", "Dragon's Lair"));
+
+        async Task<string[]> Find(string text) =>
+            (await Instances.SearchAsync(new InstanceSearch(text))).Items.Select(i => i.ServiceName).ToArray();
+
+        Assert.Equal(["percent"], await Find("%"));
+        Assert.Equal(["under"], await Find("_"));
+        Assert.Equal(["quote"], await Find("'"));
+        Assert.Empty(await Find("'; DROP TABLE instances; --"));
+        Assert.Equal(4, (await Instances.SearchAsync(new InstanceSearch())).TotalCount); // table still there
+    }
+
+    [SkippableFact]
+    public async Task Search_sorts_by_the_chosen_column_and_pages()
+    {
+        foreach (var (service, name, version) in new[] { ("b", "Bravo", "14.360"), ("a", "Alpha", "14.371"), ("c", "Charlie", "13.348") })
+        {
+            var instance = NewInstance(service, name);
+            instance.FoundryVersion = version;
+            await Instances.AddAsync(instance);
+        }
+
+        async Task<string[]> Names(InstanceSort sort, bool descending, int page = 1, int pageSize = 50) =>
+            (await Instances.SearchAsync(new InstanceSearch(null, sort, descending, page, pageSize))).Items.Select(i => i.Name).ToArray();
+
+        Assert.Equal(["Alpha", "Bravo", "Charlie"], await Names(InstanceSort.Name, false));
+        Assert.Equal(["Charlie", "Bravo", "Alpha"], await Names(InstanceSort.Name, true));
+        Assert.Equal(["Charlie", "Bravo", "Alpha"], await Names(InstanceSort.FoundryVersion, false));
+        Assert.Equal(["Alpha", "Bravo", "Charlie"], await Names(InstanceSort.FoundryVersion, true));
+        Assert.Equal(["Bravo"], await Names(InstanceSort.Name, false, page: 2, pageSize: 1));
+
+        var last = await Instances.SearchAsync(new InstanceSearch(null, InstanceSort.Name, false, 2, 2));
+        Assert.Equal((3, 2, false), (last.TotalCount, last.PageCount, last.HasNext));
+    }
 }
 
 public sealed class SqlRepositoryTests() : RepositoryTestBase(QueryMode.Sql);

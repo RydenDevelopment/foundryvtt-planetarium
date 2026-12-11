@@ -1,10 +1,11 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark" data-theme-choice="@themeChoice">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
+    <script src="@Assets["theme.js"]"></script>
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
@@ -21,3 +22,21 @@
 </body>
 
 </html>
+
+@code {
+    [Inject] private Planetarium.Web.Services.ThemeService Theme { get; set; } = default!;
+
+    private string themeChoice = "auto";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            themeChoice = (await Theme.GetAsync()).ToString().ToLowerInvariant();
+        }
+        catch
+        {
+            // No database yet: keep the default. The home page shows the connection problem.
+        }
+    }
+}

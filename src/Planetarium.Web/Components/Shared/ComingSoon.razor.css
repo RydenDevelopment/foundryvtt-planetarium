@@ -1,0 +1,12 @@
+.coming-soon {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    border: 1px dashed var(--bs-border-color);
+    border-radius: 8px;
+    max-width: 40rem;
+}
+
+    .coming-soon p {
+        margin: 0.75rem 0 0;
+        color: var(--bs-secondary-color);
+    }

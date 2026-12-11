@@ -52,10 +52,30 @@
   and the `RawSql` query mode is renamed `Sql` (old value still accepted). 52/52 tests pass on SQLite and
   MySQL; upgrading a 0.1.0 database with data was verified on both.
 - `feature/running-instances` (branched from `feature/data-model`, so its PR waits for that one):
-  generic repository done: `IRepository<TEntity, TKey>` with paging (`GetPageAsync`, default 50, max 200),
-  `LinqRepository` and `SqlRepository` (runs the hand-written SQL, fills parameters from properties),
-  Instance and World moved onto it, Licence and Secret added as CRUD-only entities. 72/72 tests pass on
-  SQLite and MySQL (MySQL accepts `LIMIT @Take OFFSET @Skip`).
+  first shipped part built and tested end to end (2026-12-10):
+  - generic repository (`IRepository<TEntity, TKey>`, paging default 50 / max 200, `LinqRepository`,
+    `SqlRepository`); Licence, Secret and Setting are CRUD-only entities.
+  - UI shell: sidebar (Overview, Systems, Backups, Vault, Event log, Settings; unbuilt pages "coming soon"),
+    dark/light/match-system theme saved in `settings` (`ui.theme`), Settings page.
+  - `Planetarium.Docker` (Docker.DotNet.Enhanced 4.6, `DockerClientBuilder`): discovery (felddy image or
+    `planetarium.managed=true`), `/api/status` on the `foundry` network or a published port (dev),
+    `DockerController` start/stop/restart (30 s stop grace).
+  - `IInstanceRepository.SearchAsync`: LIKE (escaped with '!'), LEFT JOIN licence and launch world,
+    GROUP BY world count, sort by `CASE` on `@Sort` (no dynamic SQL), paging. Sql + Linq.
+  - `/systems`: expandable rows (worlds, container, start/stop/restart, edit, remove with confirm),
+    search, sortable headers, paging, "Found, not registered", 15 s auto-refresh. Register/edit form
+    `/systems/register` and `/systems/{id}/edit` (prefill from container, shared-licence warning, launch
+    world). No separate detail page: the expanded row is the detail view (user's UI choice).
+  - Overview page: registered, running, in session, players online.
+  - 88/88 tests pass on SQLite and MySQL 8.4. Tested in the browser against MySQL with busybox stand-ins
+    for Foundry (no Foundry on this computer).
+  - Also tested in Docker (2026-12-10): the image built from the Dockerfile, run with deploy/compose.yaml,
+    found stand-ins on the `foundry` network through the socket proxy (by label and by image name),
+    saved registers and edits to MySQL, and started/stopped a container. This found and fixed a
+    missing `blazor.web.js` in the image (`RequiresAspNetWebAssets` in Planetarium.Web.csproj).
+  - Verified against real Foundry 14.371 (2026-12-10, `server/views/api.mjs`): `/api/status` returns
+    `active` and `version`, plus `world`, `system`, `systemVersion`, `users` and `uptime` while a world
+    runs. The real Foundry test stack (deploy/testing) runs on this computer now.
 
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
@@ -75,13 +95,27 @@ Plan:
 - CI pipeline is postponed until after the deadline.
 
 ## Next step
-1. On `feature/running-instances`: find the Foundry containers that are running (Docker API through the
-   socket proxy) and show them in the UI, with a page to view and register them as instances (Systems).
-   Plan it with the user before building.
-2. Then the course SQL (still due 2026-12-16): seed data, LIKE search + paging, JOINs, GROUP BY report,
-   VIEW, licence-sharing query. Fit them into the UI parts where they belong.
+1. User: review and merge PR #5 (data model), then PR #6 (running instances).
+2. Course SQL (due 2026-12-16), each put to the user first: seed data for all 14 tables
+   (`docs/sql/seed.sql`), a GROUP BY report (e.g. backups per system and month), a VIEW (e.g.
+   `v_instance_overview` built from the Systems search), the licence-sharing query, and the course report
+   (security: GRANTs/privileges, SQL injection with the `CASE` sorting as example, referential integrity).
+   The LIKE search, sorting, paging and JOINs are done (`InstanceQueries.Search`).
 3. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
+
+## Later (to-do)
+- Set in Planetarium what the Foundry test stack's files hold today (`deploy/testing/.env`,
+  `secrets/<service>.json`, `instances/<service>.env`): the foundryvtt.com login (or a timed download
+  URL), licence keys (Vault, stored encrypted in `secrets`), each system's admin key, hostname and
+  Foundry version, and the Cloudflare Tunnel token (Settings). Requested by the user 2026-12-10.
+- How the UI handles these when they aren't set:
+  - Show what's missing where it matters (on the system's row and its edit page, and a "needs setup"
+    count on the Overview), with a link to where it's set. Never fill in a made-up default.
+  - Actions that need a missing value (create a server, download Foundry, open the tunnel) say why
+    they can't run and what to set, instead of failing inside Docker.
+  - Say which values are optional and what happens without them (e.g. no licence key: Foundry asks
+    for one on first start; no hostname: only the local link is shown).
 
 ## Decisions
 - EF Core only. The SQL query mode (called `RawSql` until 2026-12-10, still accepted) runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`
@@ -98,6 +132,33 @@ Plan:
   Production publishes no ports (Cloudflare Tunnel); `compose.local.yaml` is for local testing only.
   Secrets go in per-instance JSON files mounted as the image's config.json, never in env vars or Git.
 - License: MIT (2026-12-07). Chosen so future paid modules can stay closed-source next to an open core.
+- UI (2026-12-10): left sidebar menu with Overview, the instances page, Backups, Vault (licences and keys),
+  Event log and Settings; unbuilt pages show a short "coming soon" note. Themed names only where they
+  can't be confused with Foundry terms: "System" is dropped for instances (clashes with Foundry's game
+  systems). Kept as "Systems" for now (user, 2026-12-10), with the subtitle "Foundry servers" and the
+  world's column always labelled "Game system"; revisit if it proves unclear (Realm or Station were the
+  candidates; Cluster was rejected because it means several machines in IT). Instances are table rows that expand to show their worlds (an
+  instance holds several worlds, each with its own game system), with search, sorting and paging.
+  Themes: dark by default unless the OS asks for light; light now; fantasy and sci-fi in a later part.
+  The chosen theme is stored in the settings table (same on every device).
+- Systems page after the user's manual test (2026-12-10):
+  - Foundry version is read-only: taken from the container (Foundry's answer, else the image) and the
+    stored value is updated on every refresh (`FoundryOverview`).
+  - Hostname and the local URL (`http://<address Planetarium is opened on>:<published port>`) are both
+    links; neither shown means "no hostname or published port".
+  - No made-up values: what isn't read yet (worlds, world count, launch world, rotating mode) shows as
+    "not read yet" / "comes in a later part", never 0 or a default. Test stand-ins answer like a fresh
+    Foundry install.
+  - Statuses: Stopped, Starting (container up, Foundry not answering), Running, and In session only
+    while users are connected to a world (Foundry's `users` count). A GM alone counts as in session
+    (user's choice, 2026-12-10).
+  - The container name is internal: not shown or editable. Registering only adopts a found container,
+    and is temporary: once Planetarium creates servers itself, that happens behind the scenes and the
+    Register flow goes away.
+- Running instances (2026-12-10): Foundry containers are recognised by image (`felddy/foundryvtt`) plus
+  the `planetarium.managed` label; Docker is reached with `Docker.DotNet.Enhanced` (the maintained fork;
+  the original `Docker.DotNet` has had no release since 2023); live status refreshes every 15 s; the
+  first part includes start/stop/restart.
 - Generic repository (2026-12-10, user's idea): shared CRUD in `IRepository<TEntity, TKey>`, entity-specific
   repositories extend it. No "get all": `GetPageAsync` with a default and a maximum page size. The Sql mode
   keeps hand-written SQL per table; only the C# plumbing is generic. CRUD-only entities page by key.

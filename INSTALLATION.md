@@ -6,7 +6,8 @@
 
 Building from source and running the tests are covered in [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
 
-> **Early preview.** Version 0.1 installs and runs Planetarium, but it can't manage Foundry servers yet.
+> **Early preview.** Planetarium finds and controls your existing Foundry containers. Creating new
+> servers, backups and the tunnel come in later versions.
 > See the [releases](https://github.com/RydenDevelopment/foundryvtt-planetarium/releases) for what each version adds.
 
 ## Quick setup
@@ -85,6 +86,33 @@ Players reach your Foundry servers through a [Cloudflare Tunnel](https://develop
 so you don't need to open any ports on your router. You turn it on in Planetarium's settings with a
 tunnel token from your Cloudflare account. *(Coming soon.)*
 
+### Your Foundry servers
+
+Planetarium lists every Foundry container on the Docker host as a **System** you can register:
+
+- containers from the [felddy/foundryvtt](https://github.com/felddy/foundryvtt-docker) image, and
+- containers with the label `planetarium.managed=true` (for other images).
+
+To show a server's running world, game system and players, Planetarium asks Foundry itself
+(`/api/status`). For that the container must be on the `foundry` network:
+
+```yaml
+services:
+  my-foundry:
+    image: felddy/foundryvtt:14.371
+    networks: [foundry]
+networks:
+  foundry:
+    external: true
+    name: foundry
+```
+
+Each system links to its hostname (if set) and to its local address: the address you open
+Planetarium on, with the port the container publishes for Foundry (for example `ports: ["30000:30000"]`).
+
+Planetarium only reads `FOUNDRY_HOSTNAME` and `FOUNDRY_WORLD` from a container's settings, never its
+passwords. Removing a system from Planetarium leaves the container and its data alone.
+
 ### What gets installed
 
 | Container | Purpose |
@@ -104,7 +132,9 @@ Data is kept in Docker volumes: Planetarium's own, and one per Foundry server.
 | Problem | Fix |
 |---|---|
 | The page doesn't load | Check that all three containers are running: `docker compose ps`. Then read the logs: `docker compose logs planetarium`. |
-| Home page says **Not connected** | The database isn't reachable. Check that `docker compose ps` shows `mysql` as healthy, and read its logs: `docker compose logs mysql`. |
+| Overview says **The database can't be reached** | The database isn't reachable. Check that `docker compose ps` shows `mysql` as healthy, and read its logs: `docker compose logs mysql`. |
+| Systems says **Docker can't be reached** | Check that `docker-proxy` is running: `docker compose ps`. |
+| A system stays **Starting** | Docker runs the container, but Foundry doesn't answer. It may still be starting, or the container isn't on the `foundry` network. |
 | `port is already allocated` | Something else is using port 8080. Set another port, e.g. `PLANETARIUM_PORT=127.0.0.1:8081`. |
 | `manifest unknown` when pulling | The version in `PLANETARIUM_TAG` doesn't exist. Use one from the [releases](https://github.com/RydenDevelopment/foundryvtt-planetarium/releases), or remove the setting to get the latest. |
 | Changed settings have no effect | Run `docker compose up -d` after editing `.env`. |

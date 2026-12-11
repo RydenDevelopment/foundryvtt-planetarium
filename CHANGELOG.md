@@ -6,6 +6,23 @@ All notable changes to FoundryVTT Planetarium. The format follows
 
 ## [Unreleased]
 
+### Added
+- A left menu with Overview, Systems, Backups, Vault, Event log and Settings. Pages that aren't built
+  yet say what is coming.
+- Dark theme by default (light if your system asks for it), a light theme, and a theme picker in
+  Settings. The choice is saved in Planetarium, so every device shows the same theme.
+- **Systems:** Planetarium finds the Foundry containers on its Docker host and shows each one's live
+  status, running world, game system and players, refreshed every 15 seconds. Register a found
+  container as a system, edit or remove it, and start, stop or restart it. Each system links to its
+  hostname and its local address; the Foundry version is read from the server.
+  Search, sort and page the list; expand a row to see the system's worlds.
+- **Overview:** how many systems are registered, running and in session, and how many players are online.
+- A warning when a licence is chosen that another system already uses.
+
+### Fixed
+- The container image was missing Blazor's script (`_framework/blazor.web.js`), so pages in the image
+  couldn't respond to clicks. 0.1.0 had the same problem, unnoticed because its page needed no clicks.
+
 ### Changed
 - The database now holds Planetarium's full data model: instances, worlds, licences, secrets, settings,
   jobs, events, backups, backup destinations and schedules, and notification targets. An existing 0.1.0

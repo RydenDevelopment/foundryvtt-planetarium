@@ -51,4 +51,39 @@ internal static class SqlHelper
             await db.Database.CloseConnectionAsync();
         }
     }
+
+    /// <summary>
+    /// Runs a SELECT and turns each row into a <typeparamref name="T"/> with <paramref name="map"/>.
+    /// For results that aren't an entity (joins, counts); columns are read by name.
+    /// </summary>
+    public static async Task<List<T>> ReadAsync<T>(
+        this DbContext db, string sql, DbParameter[] parameters, Func<DbDataReader, T> map, CancellationToken ct)
+    {
+        await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            await using var command = db.Database.GetDbConnection().CreateCommand();
+            command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+            command.CommandText = sql;
+            command.Parameters.AddRange(parameters);
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            var rows = new List<T>();
+            while (await reader.ReadAsync(ct))
+            {
+                rows.Add(map(reader));
+            }
+
+            return rows;
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
+    public static string? GetNullableString(this DbDataReader reader, string column)
+    {
+        var ordinal = reader.GetOrdinal(column);
+        return reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+    }
 }

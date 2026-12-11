@@ -1,0 +1,252 @@
+@page "/systems/register"
+@page "/systems/{Id:int}/edit"
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@inject IInstanceRepository Instances
+@inject IWorldRepository WorldRepository
+@inject IRepository<Licence, int> Licences
+@inject IFoundryDiscovery Discovery
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsEdit ? "Edit system" : "Register a system") · Planetarium</PageTitle>
+
+<h1>@(IsEdit ? $"Edit {form.Name}" : "Register a system")</h1>
+<p class="page-subtitle">
+    @(IsEdit ? "Planetarium's record of this Foundry server." : "Let Planetarium watch this Foundry server. The server itself isn't changed.")
+</p>
+
+@if (problem is not null)
+{
+    <div class="alert alert-warning">@problem <a href="systems">Back to Systems</a></div>
+}
+else if (loaded)
+{
+    <EditForm Model="form" OnValidSubmit="SaveAsync" class="system-form" FormName="system">
+        <DataAnnotationsValidator />
+
+        <div class="mb-3">
+            <label class="form-label" for="name">Name</label>
+            <InputText id="name" class="form-control" @bind-Value="form.Name" placeholder="Rime of the Frostmaiden" />
+            <ValidationMessage For="() => form.Name" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="hostname">Hostname <span class="text-body-secondary">(optional)</span></label>
+            <InputText id="hostname" class="form-control" @bind-Value="form.Hostname" placeholder="frostmaiden.example.com" />
+            <div class="form-text">The public address players use. Without one, the server is linked through its local port.</div>
+            <ValidationMessage For="() => form.Hostname" />
+        </div>
+
+        <div class="row">
+            <div class="col-sm-6 mb-3">
+                <label class="form-label" for="version">Foundry version</label>
+                <input id="version" class="form-control" readonly value="@(string.IsNullOrEmpty(version) ? "Unknown" : version)" />
+                <div class="form-text">Read from the server.</div>
+            </div>
+            <div class="col-sm-6 mb-3">
+                <label class="form-label" for="mode">Mode</label>
+                <input id="mode" class="form-control" readonly value="Dedicated: one world" />
+                <div class="form-text">Rotating worlds come in a later part.</div>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="licence">Licence</label>
+            <InputSelect id="licence" class="form-select" @bind-Value="form.LicenceId">
+                <option value="">None</option>
+                @foreach (var licence in licences)
+                {
+                    <option value="@licence.Id">@licence.Label</option>
+                }
+            </InputSelect>
+            @if (SharedWith is { Count: > 0 } others)
+            {
+                <div class="form-text text-warning">
+                    Also used by @string.Join(", ", others). Foundry lets only one server with the same licence run a world at a time.
+                </div>
+            }
+            @if (licences.Count == 0)
+            {
+                <div class="form-text">No licences yet. They will be added in the Vault.</div>
+            }
+        </div>
+
+        @if (IsEdit)
+        {
+            <div class="mb-3">
+                <label class="form-label" for="launch">Launch world</label>
+                @if (worlds.Any(w => w.ArchivedUtc is null))
+                {
+                    <InputSelect id="launch" class="form-select" @bind-Value="form.LaunchWorldId">
+                        <option value="">None</option>
+                        @foreach (var world in worlds.Where(w => w.ArchivedUtc is null))
+                        {
+                            <option value="@world.Id">@world.Title</option>
+                        }
+                    </InputSelect>
+                    <div class="form-text">The world the server opens when it starts.</div>
+                }
+                else
+                {
+                    <div><NotAvailable Text="Worlds not read yet. Reading worlds from Foundry comes in a later part." /></div>
+                }
+            </div>
+        }
+
+        @if (error is not null)
+        {
+            <div class="alert alert-danger">@error</div>
+        }
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary" disabled="@saving">@(IsEdit ? "Save changes" : "Register system")</button>
+            <a class="btn btn-outline-secondary" href="systems">Cancel</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    /// <summary>The found container to register (the "Register" button on the Systems page).</summary>
+    [SupplyParameterFromQuery(Name = "container")] public string? ContainerName { get; set; }
+
+    private bool IsEdit => Id is not null;
+
+    private readonly SystemModel form = new();
+    private Instance? existing;
+    private string serviceName = "";
+    private string version = "";
+    private List<Licence> licences = [];
+    private List<Instance> others = [];
+    private IReadOnlyList<World> worlds = [];
+    private bool loaded;
+    private bool saving;
+    private string? problem;
+    private string? error;
+
+    private List<string>? SharedWith => form.LicenceId is { } id
+        ? others.Where(i => i.LicenceId == id && i.Id != Id).Select(i => i.Name).ToList()
+        : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        licences = (await Licences.GetPageAsync(pageSize: Paging.MaxPageSize)).Items.OrderBy(l => l.Label).ToList();
+        // For the shared-licence warning. Fine while there are at most a few hundred systems.
+        others = (await Instances.GetPageAsync(pageSize: Paging.MaxPageSize)).Items.ToList();
+
+        if (Id is { } id)
+        {
+            existing = await Instances.GetByIdAsync(id);
+            if (existing is null)
+            {
+                problem = "That system doesn't exist.";
+                return;
+            }
+
+            form.CopyFrom(existing);
+            (serviceName, version) = (existing.ServiceName, existing.FoundryVersion);
+            worlds = await WorldRepository.GetByInstanceAsync(id);
+        }
+        else
+        {
+            await LoadContainerAsync();
+        }
+
+        loaded = problem is null;
+    }
+
+    /// <summary>Registering always starts from a found container: its name, hostname and version come from it.</summary>
+    private async Task LoadContainerAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ContainerName))
+        {
+            problem = "Pick a Foundry server under \"Found, not registered\" on the Systems page.";
+            return;
+        }
+
+        FoundryContainer? container;
+        try
+        {
+            container = (await Discovery.FindAsync()).FirstOrDefault(c => c.Name == ContainerName);
+        }
+        catch (Exception ex)
+        {
+            problem = $"Docker can't be reached: {ex.Message}";
+            return;
+        }
+
+        if (container is null)
+        {
+            problem = "That Foundry server isn't on this Docker host any more.";
+            return;
+        }
+
+        if (await Instances.GetByServiceNameAsync(container.Name) is { } owner)
+        {
+            problem = $"This server is already registered as {owner.Name}.";
+            return;
+        }
+
+        serviceName = container.Name;
+        version = container.Version ?? "";
+        form.Name = container.Name;
+        form.Hostname = container.Hostname;
+    }
+
+    private async Task SaveAsync()
+    {
+        error = null;
+        saving = true;
+        try
+        {
+            if (existing is null)
+            {
+                var instance = new Instance { Name = "", ServiceName = serviceName, FoundryVersion = version };
+                form.CopyTo(instance);
+                await Instances.AddAsync(instance);
+            }
+            else
+            {
+                form.CopyTo(existing);
+                await Instances.UpdateAsync(existing);
+            }
+
+            Navigation.NavigateTo("systems");
+        }
+        catch (Exception ex)
+        {
+            error = $"Couldn't save: {ex.GetBaseException().Message}";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    /// <summary>The fields you can change, with the same limits as the database columns.</summary>
+    private sealed class SystemModel
+    {
+        [Required(ErrorMessage = "Enter a name."), StringLength(200)]
+        public string Name { get; set; } = "";
+
+        [StringLength(253)]
+        [RegularExpression(@"^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$", ErrorMessage = "A hostname such as frostmaiden.example.com, without https://.")]
+        public string? Hostname { get; set; }
+
+        public int? LicenceId { get; set; }
+
+        public int? LaunchWorldId { get; set; }
+
+        public void CopyFrom(Instance i) =>
+            (Name, Hostname, LicenceId, LaunchWorldId) = (i.Name, i.Hostname, i.LicenceId, i.LaunchWorldId);
+
+        public void CopyTo(Instance i)
+        {
+            i.Name = Name.Trim();
+            i.Hostname = string.IsNullOrWhiteSpace(Hostname) ? null : Hostname.Trim();
+            i.LicenceId = LicenceId;
+            i.LaunchWorldId = LaunchWorldId;
+        }
+    }
+}

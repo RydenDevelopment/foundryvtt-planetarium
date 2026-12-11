@@ -1,38 +1,77 @@
 @page "/"
-@using Microsoft.Extensions.Options
-@using Planetarium.Core.Repositories
-@using Planetarium.Data
-@inject IOptions<StorageOptions> Storage
-@inject IInstanceRepository InstanceRepository
+@rendermode InteractiveServer
+@inject IInstanceRepository Instances
+@inject Planetarium.Web.Services.FoundryOverview Live
 
-<PageTitle>Planetarium</PageTitle>
+<PageTitle>Overview · Planetarium</PageTitle>
 
-<h1>Planetarium</h1>
-<p>Monitor, clone and back up your Foundry VTT instances.</p>
+<h1>Overview</h1>
+<p class="page-subtitle">Your Foundry servers at a glance.</p>
 
-<h2 class="h5 mt-4">Storage</h2>
-<dl class="row">
-    <dt class="col-sm-3">Database</dt>
-    <dd class="col-sm-9">@Storage.Value.Provider</dd>
-    <dt class="col-sm-3">Query mode</dt>
-    <dd class="col-sm-9">@Storage.Value.QueryMode</dd>
-    <dt class="col-sm-3">Status</dt>
-    <dd class="col-sm-9">@status</dd>
-</dl>
+@if (error is not null)
+{
+    <div class="alert alert-danger">The database can't be reached: @error</div>
+}
+else
+{
+    <div class="overview-cards">
+        <a class="overview-card" href="systems">
+            <span class="label">Systems registered</span>
+            <span class="value">@registered</span>
+        </a>
+        <a class="overview-card" href="systems">
+            <span class="label">Running</span>
+            <span class="value">@(running?.ToString() ?? "?")</span>
+        </a>
+        <a class="overview-card" href="systems">
+            <span class="label">In session</span>
+            <span class="value">@(inSession?.ToString() ?? "?")</span>
+        </a>
+        <a class="overview-card" href="systems">
+            <span class="label">Players online</span>
+            <span class="value">@(players?.ToString() ?? "?")</span>
+        </a>
+    </div>
+    @if (dockerError is not null)
+    {
+        <p class="text-warning small mt-3">Docker can't be reached, so live numbers are unknown.</p>
+    }
+    else if (unregistered > 0)
+    {
+        <p class="mt-3"><a href="systems">@unregistered Foundry container(s) found that aren't registered yet.</a></p>
+    }
+    <p class="text-body-secondary small mt-4">Last backup and recent problems will show here once Backups and the Event log are built.</p>
+}
 
 @code {
-    private string status = "Checking…";
+    private int registered;
+    private int? running;
+    private int? inSession;
+    private int? players;
+    private int unregistered;
+    private string? error;
+    private string? dockerError;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            var instances = await InstanceRepository.GetPageAsync(pageSize: 1);
-            status = $"Connected. {instances.TotalCount} system(s) registered.";
+            registered = (await Instances.GetPageAsync(pageSize: 1)).TotalCount;
         }
         catch (Exception ex)
         {
-            status = $"Not connected: {ex.Message}";
+            error = ex.GetBaseException().Message;
+            return;
+        }
+
+        var live = await Live.LoadAsync();
+        dockerError = live.DockerError;
+        if (dockerError is null)
+        {
+            running = live.Containers.Count(c => c.State == ContainerState.Running);
+            inSession = live.Containers.Count(c => c.Status is { WorldActive: true, Players: > 0 });
+            players = live.Containers.Sum(c => c.Status?.WorldActive == true ? c.Status.Players : 0);
+            unregistered = live.Unregistered.Count;
         }
     }
 }

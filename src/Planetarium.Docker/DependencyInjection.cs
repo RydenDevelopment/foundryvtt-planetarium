@@ -1,0 +1,26 @@
+using Docker.DotNet;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Planetarium.Core.Instances;
+
+namespace Planetarium.Docker;
+
+public static class DependencyInjection
+{
+    /// <summary>Registers Docker access (section "Docker", or DOCKER_HOST), discovery and the instance controller.</summary>
+    public static IServiceCollection AddPlanetariumDocker(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<DockerOptions>(configuration.GetSection(DockerOptions.SectionName));
+        services.AddSingleton<IDockerClient>(sp =>
+            new DockerClientBuilder()
+                .WithEndpoint(sp.GetRequiredService<IOptions<DockerOptions>>().Value.ResolveHost())
+                .Build());
+
+        services.AddHttpClient<FoundryStatusClient>((sp, http) =>
+            http.Timeout = sp.GetRequiredService<IOptions<DockerOptions>>().Value.StatusTimeout);
+        services.AddSingleton<IFoundryDiscovery, DockerFoundryDiscovery>();
+        services.AddSingleton<IInstanceController, DockerController>();
+        return services;
+    }
+}
