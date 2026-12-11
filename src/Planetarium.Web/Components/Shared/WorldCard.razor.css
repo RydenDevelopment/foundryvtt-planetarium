@@ -59,3 +59,8 @@
     .world-card { flex-direction: column; }
     .world-banner { width: 100%; }
 }
+
+/* No picture from the world or its game system: keep the same shape so every world card lines up. */
+.placeholder-banner {
+    background: linear-gradient(135deg, var(--bs-tertiary-bg), var(--pl-row-detail-bg));
+}

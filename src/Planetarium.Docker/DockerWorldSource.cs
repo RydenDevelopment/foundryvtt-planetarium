@@ -16,15 +16,19 @@ public sealed class DockerWorldSource(IDockerClient docker) : IWorldSource
     /// <summary>Worlds change rarely; this keeps open pages from starting a helper every refresh.</summary>
     private static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(1);
 
-    /// <summary>Prints {id, title, ...} per world folder; folders without a readable world.json are skipped.</summary>
+    /// <summary>
+    /// Prints {id, title, ...} per world folder; folders without a readable world.json are skipped.
+    /// The background follows Foundry's own rule: the world's, else its game system's.
+    /// </summary>
     private const string Script = """
         const fs = require("fs"), root = "/data/Data/worlds";
+        const systemBackground = s => { try { return JSON.parse(fs.readFileSync(`/data/Data/systems/${s}/system.json`, "utf8")).background ?? null; } catch { return null; } };
         for (const id of fs.existsSync(root) ? fs.readdirSync(root) : []) {
           try {
             const w = JSON.parse(fs.readFileSync(`${root}/${id}/world.json`, "utf8"));
             console.log(JSON.stringify({ id, title: w.title, system: w.system, systemVersion: w.systemVersion,
               description: w.description ?? null, nextSession: w.nextSession ?? null,
-              lastPlayed: w.lastPlayed ?? null, background: w.background ?? null }));
+              lastPlayed: w.lastPlayed ?? null, background: w.background || (w.system ? systemBackground(w.system) : null) }));
           } catch { }
         }
         """;
