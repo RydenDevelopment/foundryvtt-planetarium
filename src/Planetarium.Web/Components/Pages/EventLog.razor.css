@@ -1,0 +1,29 @@
+.report-section {
+    margin-top: 1.75rem;
+}
+
+.report-picker {
+    display: flex;
+    gap: 0.5rem;
+    max-width: 32rem;
+}
+
+.report-picker select {
+    flex: 1;
+}
+
+.report-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.report-table .date {
+    white-space: nowrap;
+}
+
+.report-table tfoot th,
+.report-table tfoot td {
+    border-top: 2px solid var(--bs-border-color);
+    font-weight: 600;
+}
