@@ -122,6 +122,15 @@
   under the system card. Tested on 14.371 (Icewind Dale) and 13.351 (Curse of Strahd).
   The background loads from the hostname when one is set, else from the local port.
 
+- All worlds per server (2026-12-11), on `feature/create-instance`: getJoinData only covers the running
+  world and the setup page needs the admin key, so `DockerWorldSource` reads `Data/worlds/*/world.json`
+  with a helper container: the server's own image, its /data mounted read-only, network none, label
+  `planetarium.helper` (never counted as a server), removed after; cached a minute per server, ~0.4 s.
+  No EXEC permission needed on the socket proxy. `WorldScanner` syncs the worlds table (add, retitle,
+  archive missing, un-archive returning); a failed read changes nothing. Tested: Faerûn shows Sword
+  Coast (running, next session, description) and Icewind Dale; Ravenloft 1; rows in MySQL correct.
+  Not covered by automated tests: WorldScanner's sync (lives in Web, which has no test project).
+
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
 sorting and paging, JOINs, a GROUP BY report, a VIEW, explicit and parameterised SQL from C#, security,
