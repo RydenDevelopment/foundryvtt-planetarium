@@ -18,6 +18,18 @@
     white-space: nowrap;
 }
 
+.event-table .date,
+.event-table .type {
+    white-space: nowrap;
+}
+
+.pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
 .report-table .date {
     white-space: nowrap;
 }

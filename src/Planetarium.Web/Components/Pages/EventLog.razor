@@ -2,14 +2,81 @@
 @rendermode InteractiveServer
 @using Planetarium.Core.Repositories
 @inject IReportRepository ReportRepository
+@inject IEventRepository EventRepository
 
 <PageTitle>Event log · Planetarium</PageTitle>
 
 <h1>Event log</h1>
 <p class="text-body-secondary">
     What happened and when: crashes, started and stopped systems, backups, and changed settings.
-    The list of events is coming; reports already work.
 </p>
+
+<section class="report-section">
+    <h2 class="h5">Events</h2>
+    @if (log is null)
+    {
+        <p class="text-body-secondary">Loading…</p>
+    }
+    else if (log.TotalCount == 0)
+    {
+        <p class="text-body-secondary">No events yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm event-table">
+                <thead>
+                    <tr>
+                        <th scope="col">When</th>
+                        <th scope="col">Severity</th>
+                        <th scope="col">System</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Message</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in log.Items)
+                    {
+                        <tr>
+                            <td class="date">@When(entry.OccurredUtc)</td>
+                            <td><span class="badge @SeverityClass(entry.Severity)">@entry.Severity</span></td>
+                            <td>
+                                @if (entry.SystemName is null)
+                                {
+                                    <span class="text-body-secondary">Planetarium</span>
+                                }
+                                else
+                                {
+                                    @entry.SystemName
+                                    @if (entry.InstanceId is null)
+                                    {
+                                        <span class="badge text-bg-secondary ms-1">deleted</span>
+                                    }
+                                }
+                            </td>
+                            <td class="type">@entry.Type</td>
+                            <td>@entry.Message</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (log is not null)
+    {
+        <div class="pager">
+            <span class="text-body-secondary small">@log.TotalCount event(s)</span>
+            @if (log.PageCount > 1)
+            {
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-secondary" disabled="@(!log.HasPrevious)" @onclick="() => LoadLogAsync(log.Page - 1)">Previous</button>
+                    <span class="btn btn-outline-secondary disabled">Page @log.Page of @log.PageCount</span>
+                    <button class="btn btn-outline-secondary" disabled="@(!log.HasNext)" @onclick="() => LoadLogAsync(log.Page + 1)">Next</button>
+                </div>
+            }
+        </div>
+    }
+</section>
 
 <section class="report-section">
     <h2 class="h5">Reports</h2>
@@ -158,12 +225,26 @@
 @code {
     private enum ReportKind { BackupsPerSystem, EventsPerSystem }
 
+    private const int EventsPerPage = 25;
+
+    private PagedResult<EventEntry>? log;
     private ReportKind kind;
     private bool busy;
     private string? error;
     private DateTime generatedAt;
     private IReadOnlyList<BackupsPerSystem>? backups;
     private IReadOnlyList<EventsPerSystem>? events;
+
+    protected override Task OnInitializedAsync() => LoadLogAsync(1);
+
+    private async Task LoadLogAsync(int page) => log = await EventRepository.GetLatestAsync(page, EventsPerPage);
+
+    private static string SeverityClass(Planetarium.Core.Domain.EventSeverity severity) => severity switch
+    {
+        Planetarium.Core.Domain.EventSeverity.Error => "text-bg-danger",
+        Planetarium.Core.Domain.EventSeverity.Warning => "text-bg-warning",
+        _ => "text-bg-secondary",
+    };
 
     private async Task GenerateAsync()
     {

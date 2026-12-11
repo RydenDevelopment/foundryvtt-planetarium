@@ -3,6 +3,25 @@ namespace Planetarium.Data.Repositories.Sql.Queries;
 /// <summary>Queries on the <c>events</c> table.</summary>
 public static class EventQueries
 {
+    // The event log: one page of events, newest first, with the system's current name (or the name
+    // saved with the event if the system was deleted).
+    // SET @Skip = 0;
+    // SET @Take = 25;
+    public static string Latest => """
+        SELECT e.id, e.occurred_utc, e.severity, e.type, e.message, e.instance_id,
+               COALESCE(i.name, e.instance_name) AS instance_name
+        FROM events e
+        LEFT JOIN instances i ON i.id = e.instance_id
+        ORDER BY e.occurred_utc DESC, e.id DESC
+        LIMIT @Take OFFSET @Skip;
+        """;
+
+    // The number of events, for the pager.
+    // No parameters.
+    public static string Count => """
+        SELECT COUNT(*) FROM events;
+        """;
+
     // Report: events per system by severity. GROUP BY with COUNT and MAX.
     // The derived table d counts each event's failed alerts first, so joining it doesn't
     // repeat the event rows (an event can have several deliveries).

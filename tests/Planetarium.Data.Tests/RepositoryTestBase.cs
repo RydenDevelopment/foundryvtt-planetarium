@@ -59,6 +59,7 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Settings = services.GetRequiredService<IRepository<Setting, string>>();
         Demo = services.GetRequiredService<Planetarium.Data.Demo.DemoData>();
         Reports = services.GetRequiredService<IReportRepository>();
+        Events = services.GetRequiredService<IEventRepository>();
     }
 
     protected IInstanceRepository Instances { get; }
@@ -74,6 +75,8 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     protected Planetarium.Data.Demo.DemoData Demo { get; }
 
     protected IReportRepository Reports { get; }
+
+    protected IEventRepository Events { get; }
 
     // Migrate also creates the MySQL test database.
     public async Task InitializeAsync() => await services.MigratePlanetariumDatabaseAsync();
@@ -539,6 +542,23 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Assert.Equal(new EventsPerSystem(1002, "Curse of Strahd", 3, 1, 2, 0,
             new DateTime(2026, 11, 10, 4, 25, 0, DateTimeKind.Utc), 1), rows[1]);
         Assert.Equal(12, rows.Sum(r => r.Events));
+    }
+
+    [SkippableFact]
+    public async Task Event_log_pages_newest_first_with_system_names()
+    {
+        Assert.Equal(0, (await Events.GetLatestAsync(1, 5)).TotalCount);
+        await Demo.LoadAsync();
+
+        var first = await Events.GetLatestAsync(1, 5);
+        var last = await Events.GetLatestAsync(3, 5);
+
+        Assert.Equal((12, 3), (first.TotalCount, first.PageCount));
+        Assert.Equal([1012, 1011, 1010, 1009, 1008], first.Items.Select(e => e.Id));
+        Assert.Equal(new EventEntry(1010, new DateTime(2026, 11, 19, 4, 1, 0, DateTimeKind.Utc), EventSeverity.Error,
+            "BackupFailed", "Backup of Kingmaker failed: not enough free space on the NAS.", 1004, "Kingmaker"), first.Items[2]);
+        Assert.Null(first.Items[0].SystemName); // about Planetarium itself
+        Assert.Equal([1002, 1001], last.Items.Select(e => e.Id));
     }
 }
 
