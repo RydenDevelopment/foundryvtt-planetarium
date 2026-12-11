@@ -87,6 +87,19 @@
   Foundry 14.371 on port 30001 with the user's login from deploy/testing/secrets/dev.json
   (made group-readable, chmod 640, mounted through `deploy/testing/planetarium.yaml`).
 
+- Archive instead of remove (2026-12-11, user's choices), in progress on `feature/create-instance`:
+  - Plan: migration `InstanceArchive` adds `instances.archived_utc datetime(6) NULL` (same pattern as
+    `worlds.archived_utc`), for both MySQL and SQLite. Only adds a nullable column: existing rows stay
+    as they are (not archived). Down drops the column.
+  - State before: schema = `DataModelV1`. Databases affected: the local test MySQL in the
+    `planetarium_mysql-data` volume (test data only: two systems) and the in-memory test databases.
+    No real instance data involved, so no backup is taken; the test MySQL can be recreated.
+  - Archive stops the server and sets `archived_utc`; Restore clears it and starts the server.
+  - The Systems page's "Found, not registered" becomes "Archived": archived systems plus Foundry
+    containers never registered. Servers without the `planetarium.managed` label get a "Not managed by
+    Planetarium" pill and can't be deleted from Planetarium.
+  - Delete permanently (managed only, typed-name confirmation): container, its data volume and the row.
+
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
 sorting and paging, JOINs, a GROUP BY report, a VIEW, explicit and parameterised SQL from C#, security,
