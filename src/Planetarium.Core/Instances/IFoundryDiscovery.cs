@@ -49,7 +49,7 @@ public enum ContainerState
 /// <param name="World">The running world's id (its folder name).</param>
 /// <param name="GameSystem">The running world's game system, e.g. "dnd5e".</param>
 /// <param name="Players">Players connected to the running world.</param>
-/// <param name="UserAccounts">User accounts in the running world, GM included. Null if not read.</param>
+/// <param name="Details">Details of the running world from its join page. Null if not read.</param>
 public sealed record FoundryStatus(
     bool Reachable,
     bool WorldActive,
@@ -58,7 +58,10 @@ public sealed record FoundryStatus(
     string? GameSystem,
     string? GameSystemVersion,
     int Players,
-    int? UserAccounts = null)
+    WorldDetails? Details = null)
 {
+    /// <summary>User accounts in the running world, GM included. Null if not read.</summary>
+    public int? UserAccounts => Details?.Users.Count;
+
     public static FoundryStatus Unreachable { get; } = new(false, false, null, null, null, null, 0);
 }
