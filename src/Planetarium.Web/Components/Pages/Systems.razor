@@ -60,7 +60,7 @@ else
                 @if (result.Items.Count == 0)
                 {
                     <tr><td colspan="8" class="text-body-secondary">
-                        @(string.IsNullOrWhiteSpace(searchText) ? "No systems yet. Create one with New system, or register a Foundry server found below." : "No systems match your search.")
+                        @(string.IsNullOrWhiteSpace(searchText) ? "No systems in use. Create one with New system, or restore or register one under Archived." : "No systems match your search.")
                     </td></tr>
                 }
                 @foreach (var system in result.Items)
@@ -154,15 +154,15 @@ else
                                         <button class="btn btn-sm btn-outline-success" disabled="@busy" @onclick="() => ControlAsync(system, Action.Start)">Start</button>
                                     }
                                     <a class="btn btn-sm btn-outline-secondary" href="@($"systems/{system.Id}/edit")">Edit</a>
-                                    @if (confirmDelete == system.Id)
+                                    @if (confirmArchive == system.Id)
                                     {
-                                        <span class="small ms-2">Remove @system.Name from Planetarium? The server and its data stay.</span>
-                                        <button class="btn btn-sm btn-danger" @onclick="() => DeleteAsync(system)">Remove</button>
-                                        <button class="btn btn-sm btn-link" @onclick="() => confirmDelete = null">Cancel</button>
+                                        <span class="small ms-2">Archive @system.Name? Its server stops; its worlds and settings stay, and you can restore it.</span>
+                                        <button class="btn btn-sm btn-warning" disabled="@busy" @onclick="() => ArchiveAsync(system)">Archive</button>
+                                        <button class="btn btn-sm btn-link" @onclick="() => confirmArchive = null">Cancel</button>
                                     }
                                     else
                                     {
-                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => confirmDelete = system.Id">Remove</button>
+                                        <button class="btn btn-sm btn-outline-warning" disabled="@busy" @onclick="() => confirmArchive = system.Id">Archive</button>
                                     }
                                 </div>
                             </td>
@@ -185,21 +185,64 @@ else
         }
     </div>
 
-    @if (live.Unregistered.Count > 0)
+    @if (archived.Count > 0 || live.Unregistered.Count > 0)
     {
-        <h2 class="h5 mt-4">Found, not registered</h2>
-        <p class="text-body-secondary small">Foundry servers on this Docker host that Planetarium doesn't watch yet.</p>
+        <h2 class="h5 mt-4">Archived</h2>
+        <p class="text-body-secondary small">Systems not in use, and Foundry servers on this Docker host that Planetarium doesn't watch.</p>
         <ul class="list-group found-list">
+            @foreach (var system in archived)
+            {
+                var container = live.For(system.ServiceName);
+                <li class="list-group-item">
+                    <div class="archived-item">
+                        <div class="archived-info">
+                            <span class="fw-medium">@system.Name</span>
+                            <SystemStatusBadge Container="container" DockerReachable="live.DockerError is null" />
+                            @if (container is not null && !container.IsManaged) { <span class="badge rounded-pill text-bg-secondary ms-1" title="Created outside Planetarium, e.g. by a compose file, which owns it">Not managed by Planetarium</span> }
+                            <span class="small text-body-secondary ms-2">@(string.IsNullOrEmpty(system.FoundryVersion) ? "" : $"Foundry {system.FoundryVersion}") · archived @system.ArchivedUtc?.ToLocalTime().ToString("yyyy-MM-dd")</span>
+                            <SystemLinks Hostname="@system.Hostname" PublishedPort="container?.PublishedPort" />
+                        </div>
+                        <div class="detail-actions archived-actions">
+                            <button class="btn btn-sm btn-outline-primary" disabled="@busy" @onclick="() => RestoreAsync(system)">Restore</button>
+                            @if (container is null || container.IsManaged)
+                            {
+                                <button class="btn btn-sm btn-outline-danger" disabled="@busy" @onclick="() => AskDelete(system.ServiceName)">Delete permanently</button>
+                            }
+                        </div>
+                    </div>
+                    @if (confirmDeleteFor == system.ServiceName)
+                    {
+                        <DeleteConfirm Name="@system.Name" WithData="container is not null" Busy="busy"
+                                       OnConfirm="() => DeleteForeverAsync(system.Name, system.ServiceName, system.Id, container is not null)"
+                                       OnCancel="() => confirmDeleteFor = null" />
+                    }
+                </li>
+            }
             @foreach (var container in live.Unregistered)
             {
                 <li class="list-group-item">
-                    <div>
-                        <span class="fw-medium">@container.Name</span>
-                        <SystemStatusBadge Container="container" />
-                        <span class="small text-body-secondary ms-2">@(container.Version is null ? "" : $"Foundry {container.Version}")</span>
-                        <SystemLinks Hostname="@container.Hostname" PublishedPort="container.PublishedPort" />
+                    <div class="archived-item">
+                        <div class="archived-info">
+                            <span class="fw-medium">@container.Name</span>
+                            <SystemStatusBadge Container="container" />
+                            @if (!container.IsManaged) { <span class="badge rounded-pill text-bg-secondary ms-1" title="Created outside Planetarium, e.g. by a compose file, which owns it">Not managed by Planetarium</span> }
+                            <span class="small text-body-secondary ms-2">@(container.Version is null ? "" : $"Foundry {container.Version}") · not set up in Planetarium</span>
+                            <SystemLinks Hostname="@container.Hostname" PublishedPort="container.PublishedPort" />
+                        </div>
+                        <div class="detail-actions archived-actions">
+                            <a class="btn btn-sm btn-outline-primary" href="@($"systems/register?container={Uri.EscapeDataString(container.Name)}")">Register</a>
+                            @if (container.IsManaged)
+                            {
+                                <button class="btn btn-sm btn-outline-danger" disabled="@busy" @onclick="() => AskDelete(container.Name)">Delete permanently</button>
+                            }
+                        </div>
                     </div>
-                    <a class="btn btn-sm btn-outline-primary" href="@($"systems/register?container={Uri.EscapeDataString(container.Name)}")">Register</a>
+                    @if (confirmDeleteFor == container.Name)
+                    {
+                        <DeleteConfirm Name="@container.Name" WithData="true" Busy="busy"
+                                       OnConfirm="() => DeleteForeverAsync(container.Name, container.Name, null, true)"
+                                       OnCancel="() => confirmDeleteFor = null" />
+                    }
                 </li>
             }
         </ul>
@@ -223,7 +266,9 @@ else
     private string? message;
     private bool messageIsError;
     private bool busy;
-    private int? confirmDelete;
+    private int? confirmArchive;
+    private string? confirmDeleteFor;
+    private IReadOnlyList<InstanceOverview> archived = [];
     private PeriodicTimer? timer;
     private readonly CancellationTokenSource stop = new();
 
@@ -276,6 +321,8 @@ else
             pageNumber = 1;
             result = await Instances.SearchAsync(new InstanceSearch(searchText, sort, descending, pageNumber));
         }
+
+        archived = (await Instances.SearchAsync(new InstanceSearch(searchText, PageSize: Paging.MaxPageSize, Archived: true))).Items;
 
         sharedLicences = result.Items.Where(i => i.LicenceLabel is not null)
             .GroupBy(i => i.LicenceLabel!).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
@@ -337,19 +384,98 @@ else
         }
     }
 
-    private async Task DeleteAsync(InstanceOverview system)
+    /// <summary>Stops the server (if it runs) and marks the system archived. Its row, worlds and data stay.</summary>
+    private async Task ArchiveAsync(InstanceOverview system)
     {
-        confirmDelete = null;
+        confirmArchive = null;
+        busy = true;
+        Show($"Archiving {system.Name}… Foundry gets up to 30 seconds to save and shut down.", error: false);
+        StateHasChanged();
         try
         {
-            await Instances.DeleteAsync(system.Id);
+            if (live.For(system.ServiceName) is { State: ContainerState.Running })
+            {
+                await Controller.StopAsync(system.ServiceName);
+            }
+
+            var instance = await Instances.GetByIdAsync(system.Id) ?? throw new InvalidOperationException("It no longer exists.");
+            instance.ArchivedUtc = DateTime.UtcNow;
+            await Instances.UpdateAsync(instance);
             expanded.Remove(system.Id);
-            Show($"{system.Name} removed from Planetarium.", error: false);
+            Show($"{system.Name} archived. Its server is stopped; restore it from Archived.", error: false);
             await RefreshAsync();
         }
         catch (Exception ex)
         {
-            Show($"Couldn't remove {system.Name}: {ex.Message}", error: true);
+            Show($"Couldn't archive {system.Name}: {ex.Message}", error: true);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>Brings an archived system back into use and starts its server.</summary>
+    private async Task RestoreAsync(InstanceOverview system)
+    {
+        busy = true;
+        try
+        {
+            var instance = await Instances.GetByIdAsync(system.Id) ?? throw new InvalidOperationException("It no longer exists.");
+            instance.ArchivedUtc = null;
+            await Instances.UpdateAsync(instance);
+            if (live.For(system.ServiceName) is { State: not ContainerState.Running })
+            {
+                await Controller.StartAsync(system.ServiceName);
+            }
+
+            Show($"{system.Name} restored and starting.", error: false);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Show($"Couldn't restore {system.Name}: {ex.Message}", error: true);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void AskDelete(string serviceName) => confirmDeleteFor = serviceName;
+
+    /// <summary>
+    /// Deletes the server (container and data) when there is one, then the system's row and worlds.
+    /// Docker first: if that fails, the row stays so nothing is lost track of.
+    /// </summary>
+    private async Task DeleteForeverAsync(string name, string serviceName, int? instanceId, bool hasServer)
+    {
+        busy = true;
+        Show($"Deleting {name}…", error: false);
+        StateHasChanged();
+        try
+        {
+            if (hasServer)
+            {
+                await Controller.DeleteAsync(serviceName);
+            }
+
+            if (instanceId is { } id)
+            {
+                await Instances.DeleteAsync(id);
+            }
+
+            confirmDeleteFor = null;
+            Show($"{name} deleted permanently.", error: false);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Show($"Couldn't delete {name}: {ex.Message}", error: true);
+        }
+        finally
+        {
+            busy = false;
         }
     }
 

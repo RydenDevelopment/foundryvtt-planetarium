@@ -1,0 +1,35 @@
+@* Asks the user to type the name before something is deleted for good. *@
+
+<div class="delete-confirm mt-2">
+    <p class="small mb-2 text-danger-emphasis">
+        @if (WithData)
+        {
+            <text>This deletes the server and all its data: worlds, modules, settings. It can't be undone, and there are no backups yet.</text>
+        }
+        else
+        {
+            <text>Its server is gone already; this deletes the system and its worlds from Planetarium. It can't be undone.</text>
+        }
+        Type <strong>@Name</strong> to confirm.
+    </p>
+    <div class="d-flex gap-2">
+        <input class="form-control form-control-sm" aria-label="Type the name to confirm" @bind="typed" @bind:event="oninput" disabled="@Busy" />
+        <button class="btn btn-sm btn-danger text-nowrap" disabled="@(Busy || typed != Name)" @onclick="OnConfirm">Delete permanently</button>
+        <button class="btn btn-sm btn-link" disabled="@Busy" @onclick="OnCancel">Cancel</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    /// <summary>True when a server (container and data volume) is deleted too, not just the row.</summary>
+    [Parameter] public bool WithData { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private string typed = "";
+}

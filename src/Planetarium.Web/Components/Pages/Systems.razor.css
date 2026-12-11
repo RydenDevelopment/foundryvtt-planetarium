@@ -51,9 +51,21 @@
     align-items: center;
 }
 
-.found-list .list-group-item {
+
+.archived-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 1rem;
+}
+
+.archived-info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.archived-actions {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    padding-bottom: 0;
 }
