@@ -13,17 +13,33 @@ All notable changes to FoundryVTT Planetarium. The format follows
   Settings. The choice is saved in Planetarium, so every device shows the same theme.
 - **Systems:** Planetarium finds the Foundry containers on its Docker host and shows each one's live
   status, running world, game system and players, refreshed every 15 seconds. Register a found
-  container as a system, edit or remove it, and start, stop or restart it. Each system links to its
+  container as a system, edit or archive it, and start, stop or restart it. Each system links to its
   hostname and its local address; the Foundry version is read from the server.
   Search, sort and page the list; expand a row to see the system's worlds.
+- **Players:** connected users and user accounts in the running world, e.g. 0/1 with only a GM account
+  and nobody signed in.
+- **World card:** opening a system shows each of its worlds with title, game system, description, next
+  session, last played and picture (the world's, else its game system's, as Foundry does), with a
+  running or paused pill; the running one first, with its users and who is online. The
+  Worlds column counts them. Worlds are read from each world.json by a short-lived, read-only helper
+  container (no network) and kept in the worlds table; a world that disappears is marked archived. The server's
+  buttons (start, stop, edit, archive) sit in a drawer under the system, apart from the world.
 - **Overview:** how many systems are registered, running and in session, and how many players are online.
 - A warning when a licence is chosen that another system already uses.
+- **Archived:** archiving a system stops its server and keeps it (name, hostname, licence, worlds)
+  so it can be restored. The Archived list also shows Foundry servers Planetarium doesn't watch, with a
+  "Not managed by Planetarium" pill on those it didn't create. Servers Planetarium created can be
+  deleted permanently (container and data, after typing the name); others belong to their compose file.
+- **New system:** Planetarium creates and starts a new Foundry server. Pick a version (published
+  versions from Docker Hub, with a default), optionally a hostname or a timed download link. The
+  server gets its own data volume and the first free port from 30000, open on your network.
 
 ### Fixed
 - The container image was missing Blazor's script (`_framework/blazor.web.js`), so pages in the image
   couldn't respond to clicks. 0.1.0 had the same problem, unnoticed because its page needed no clicks.
 
 ### Changed
+- The web interface now defaults to port 31000 (was 8080), next to the Foundry servers' range from 30000.
 - The database now holds Planetarium's full data model: instances, worlds, licences, secrets, settings,
   jobs, events, backups, backup destinations and schedules, and notification targets. An existing 0.1.0
   database is upgraded automatically at startup.

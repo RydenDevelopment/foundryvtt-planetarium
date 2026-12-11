@@ -22,7 +22,7 @@ public sealed class LinqInstanceRepository(IDbContextFactory<PlanetariumDbContex
         var (page, pageSize) = Paging.Normalize(search.Page, search.PageSize);
         await using var db = await ContextFactory.CreateDbContextAsync(ct);
 
-        var query = db.Instances.AsNoTracking();
+        var query = db.Instances.AsNoTracking().Where(i => (i.ArchivedUtc != null) == search.Archived);
         if (!string.IsNullOrWhiteSpace(search.Text))
         {
             // Contains on lower-cased text: case-insensitive on both databases, and % or _ are
@@ -58,7 +58,8 @@ public sealed class LinqInstanceRepository(IDbContextFactory<PlanetariumDbContex
                 i.Licence != null ? i.Licence.Label : null,
                 i.LaunchWorld != null ? i.LaunchWorld.Title : null,
                 i.Worlds.Count(w => w.ArchivedUtc == null),
-                i.CreatedUtc))
+                i.CreatedUtc,
+                i.ArchivedUtc))
             .ToListAsync(ct);
         return new PagedResult<InstanceOverview>(items, total, page, pageSize);
     }

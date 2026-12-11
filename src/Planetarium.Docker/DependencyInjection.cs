@@ -17,10 +17,21 @@ public static class DependencyInjection
                 .WithEndpoint(sp.GetRequiredService<IOptions<DockerOptions>>().Value.ResolveHost())
                 .Build());
 
+        services.AddHttpClient(FoundryJoinData.HttpClientName, (sp, http) =>
+                http.Timeout = sp.GetRequiredService<IOptions<DockerOptions>>().Value.StatusTimeout)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
+        services.AddSingleton<FoundryJoinData>();
         services.AddHttpClient<FoundryStatusClient>((sp, http) =>
             http.Timeout = sp.GetRequiredService<IOptions<DockerOptions>>().Value.StatusTimeout);
         services.AddSingleton<IFoundryDiscovery, DockerFoundryDiscovery>();
         services.AddSingleton<IInstanceController, DockerController>();
+        services.AddSingleton<IWorldSource, DockerWorldSource>();
+
+        // Creating servers. Credentials come from a file for now; the Vault replaces JsonFileCredentials later.
+        services.Configure<FoundryOptions>(configuration.GetSection(FoundryOptions.SectionName));
+        services.AddSingleton<IFoundryCredentials, JsonFileCredentials>();
+        services.AddHttpClient<IFoundryVersions, DockerHubFoundryVersions>(http => http.Timeout = TimeSpan.FromSeconds(10));
+        services.AddSingleton<IInstanceProvisioner, DockerProvisioner>();
         return services;
     }
 }

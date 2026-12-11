@@ -23,6 +23,7 @@ public class FoundryContainerRulesTests
     {
         Assert.True(FoundryContainerRules.IsFoundry("busybox:1.37", Labels(("planetarium.managed", "true"))));
         Assert.False(FoundryContainerRules.IsFoundry("busybox:1.37", Labels(("planetarium.managed", "false"))));
+        Assert.False(FoundryContainerRules.IsFoundry("felddy/foundryvtt:14.371", Labels(("planetarium.helper", "worlds"))));
     }
 
     [Theory]
@@ -59,4 +60,15 @@ public class FoundryContainerRulesTests
     [InlineData(null, null)]
     public void Localhost_is_not_a_public_hostname(string? hostname, string? expected) =>
         Assert.Equal(expected, FoundryContainerRules.PublicHostname(hostname));
+}
+
+public class DockerHubFoundryVersionsTests
+{
+    [Fact]
+    public void Only_plain_versions_are_kept_newest_first()
+    {
+        string[] tags = ["latest", "release", "14", "14.371.0", "13.351", "14.371", "sha-f85ddd9", "14.360", "12.343", "14.371"];
+
+        Assert.Equal(["14.371", "14.360", "13.351", "12.343"], DockerHubFoundryVersions.Filter(tags));
+    }
 }

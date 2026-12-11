@@ -34,7 +34,7 @@ docker compose up -d
 
 Docker downloads the images and starts them. The first start takes a minute.
 
-**3. Open <http://localhost:8080>.** The home page says **Connected** when everything is running.
+**3. Open <http://localhost:31000>.** The home page says **Connected** when everything is running.
 
 From here on, everything is set up in Planetarium itself.
 
@@ -61,21 +61,21 @@ To change a default, create a file called `.env` next to `compose.yaml`
 
 | Variable | Default | What it does |
 |---|---|---|
-| `PLANETARIUM_PORT` | `127.0.0.1:8080` | Where the web interface is available. The default only allows this computer. |
+| `PLANETARIUM_PORT` | `127.0.0.1:31000` | Where the web interface is available. The default only allows this computer. |
 | `PLANETARIUM_TAG` | `latest` | Planetarium version to run, e.g. `0.1.0` |
 | `TZ` | `UTC` | Time zone, e.g. `Europe/Stockholm` |
 
 Example `.env`:
 
 ```
-PLANETARIUM_PORT=8080
+PLANETARIUM_PORT=31000
 TZ=Europe/Stockholm
 ```
 
 ### Open the web interface to your network
 
 By default only the computer running Planetarium can open it. To reach it from other computers on
-your network, set `PLANETARIUM_PORT=8080` and open `http://<server-address>:8080`.
+your network, set `PLANETARIUM_PORT=31000` and open `http://<server-address>:31000`.
 
 Never make the web interface reachable from the internet: it controls Docker on your server. To use
 it from elsewhere, connect through a VPN or an SSH tunnel, or protect it with Cloudflare Access.
@@ -113,6 +113,29 @@ Planetarium on, with the port the container publishes for Foundry (for example `
 Planetarium only reads `FOUNDRY_HOSTNAME` and `FOUNDRY_WORLD` from a container's settings, never its
 passwords. Removing a system from Planetarium leaves the container and its data alone.
 
+### Creating Foundry servers (preview)
+
+**New system** on the Systems page creates a Foundry server: it pulls the `felddy/foundryvtt` image
+for the version you pick, gives the server its own data volume and the first free port from 30000
+(open on your network), and starts it. Foundry then downloads and installs itself, which takes
+about a minute. Open it, accept Foundry's licence agreement and log in with the admin key.
+
+Until the Vault exists, the foundryvtt.com login, licence key and admin key come from a secrets file
+in the felddy format. For testing, run Planetarium with the test stack's file:
+
+```bash
+cd deploy
+docker compose -f compose.yaml -f testing/planetarium.yaml --env-file testing/.env up -d
+```
+
+| Setting | What it does |
+|---|---|
+| `Foundry__DefaultVersion` | Version preselected in New system (the test stack's `FOUNDRY_IMAGE_TAG`) |
+| `Foundry__CredentialsFile` | Path to the secrets file inside the Planetarium container |
+| `Foundry__FirstPort` | First port tried for a new server (default 30000) |
+
+Without a saved login, paste a timed download URL from foundryvtt.com in the form instead.
+
 ### What gets installed
 
 | Container | Purpose |
@@ -135,6 +158,6 @@ Data is kept in Docker volumes: Planetarium's own, and one per Foundry server.
 | Overview says **The database can't be reached** | The database isn't reachable. Check that `docker compose ps` shows `mysql` as healthy, and read its logs: `docker compose logs mysql`. |
 | Systems says **Docker can't be reached** | Check that `docker-proxy` is running: `docker compose ps`. |
 | A system stays **Starting** | Docker runs the container, but Foundry doesn't answer. It may still be starting, or the container isn't on the `foundry` network. |
-| `port is already allocated` | Something else is using port 8080. Set another port, e.g. `PLANETARIUM_PORT=127.0.0.1:8081`. |
+| `port is already allocated` | Something else is using port 31000. Set another port, e.g. `PLANETARIUM_PORT=127.0.0.1:31001`. |
 | `manifest unknown` when pulling | The version in `PLANETARIUM_TAG` doesn't exist. Use one from the [releases](https://github.com/RydenDevelopment/foundryvtt-planetarium/releases), or remove the setting to get the latest. |
 | Changed settings have no effect | Run `docker compose up -d` after editing `.env`. |

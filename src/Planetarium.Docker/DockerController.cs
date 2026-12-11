@@ -20,4 +20,32 @@ public sealed class DockerController(IDockerClient docker) : IInstanceController
     public Task RestartAsync(string serviceName, CancellationToken ct = default) =>
         docker.Containers.RestartContainerAsync(serviceName,
             new ContainerRestartParameters { WaitBeforeKillSeconds = StopTimeoutSeconds }, ct);
+
+    public async Task DeleteAsync(string serviceName, CancellationToken ct = default)
+    {
+        var container = await docker.Containers.InspectContainerAsync(serviceName, ct);
+        if (!FoundryContainerRules.IsManaged(container.Config?.Labels))
+        {
+            throw new InvalidOperationException("This server isn't managed by Planetarium, so Planetarium won't delete it.");
+        }
+
+        // Only volumes Planetarium made for this server: never a shared or hand-made one.
+        var volumes = (container.Mounts ?? [])
+            .Where(m => m.Type == "volume" && !string.IsNullOrEmpty(m.Name))
+            .Select(m => m.Name!)
+            .ToList();
+
+        await docker.Containers.RemoveContainerAsync(container.ID, new ContainerRemoveParameters { Force = true }, ct);
+
+        foreach (var name in volumes)
+        {
+            var volume = await docker.Volumes.InspectAsync(name, ct);
+            if (volume.Labels is not null
+                && volume.Labels.TryGetValue(FoundryContainerRules.InstanceLabel, out var owner)
+                && owner == serviceName)
+            {
+                await docker.Volumes.RemoveAsync(name, force: false, ct);
+            }
+        }
+    }
 }

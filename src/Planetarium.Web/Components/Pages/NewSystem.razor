@@ -1,0 +1,189 @@
+@page "/systems/new"
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.Extensions.Options
+@using Planetarium.Docker
+@inject IInstanceRepository Instances
+@inject IInstanceProvisioner Provisioner
+@inject IFoundryCredentials CredentialSource
+@inject IFoundryVersions Versions
+@inject IOptions<FoundryOptions> Options
+@inject NavigationManager Navigation
+
+<PageTitle>New system · Planetarium</PageTitle>
+
+<h1>New system</h1>
+<p class="page-subtitle">Planetarium creates and starts a new Foundry server.</p>
+
+@if (!loaded)
+{
+    <p class="text-body-secondary">Loading…</p>
+}
+else if (created is not null)
+{
+    <div class="alert alert-success new-system">
+        <p class="mb-2"><strong>@form.Name</strong> is created and starting. Foundry downloads and installs itself first, which takes about a minute.</p>
+        <p class="mb-2">Then open it, accept Foundry's licence agreement and log in to the setup screen with the admin key.</p>
+        <SystemLinks Hostname="@created.Hostname" PublishedPort="created.Port" />
+        <a class="btn btn-sm btn-outline-secondary mt-3" href="systems">Back to Systems</a>
+    </div>
+}
+else
+{
+    <EditForm Model="form" OnValidSubmit="CreateAsync" class="new-system" FormName="new-system">
+        <DataAnnotationsValidator />
+
+        <div class="mb-3">
+            <label class="form-label" for="name">Name</label>
+            <InputText id="name" class="form-control" @bind-Value="form.Name" placeholder="Rime of the Frostmaiden" disabled="@creating" />
+            <ValidationMessage For="() => form.Name" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="version">Foundry version</label>
+            <InputSelect id="version" class="form-select" @bind-Value="form.Version" disabled="@creating">
+                @foreach (var version in versions)
+                {
+                    <option value="@version">@version@(version == defaultVersion ? " (default)" : "")</option>
+                }
+            </InputSelect>
+            @if (!versionsFromHub)
+            {
+                <div class="form-text text-warning">Docker Hub can't be reached, so only known versions are listed.</div>
+            }
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="hostname">Hostname <span class="text-body-secondary">(optional)</span></label>
+            <InputText id="hostname" class="form-control" @bind-Value="form.Hostname" placeholder="frostmaiden.example.com" disabled="@creating" />
+            <div class="form-text">The public address players will use through the Cloudflare tunnel. Without one, the server is reached on its local port.</div>
+            <ValidationMessage For="() => form.Hostname" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="url">Download link <span class="text-body-secondary">(optional)</span></label>
+            <InputText id="url" class="form-control" @bind-Value="form.ReleaseUrl" placeholder="https://r2.foundryvtt.com/releases/…" disabled="@creating" />
+            <div class="form-text">
+                A timed URL from foundryvtt.com (Purchased Licenses, Node.js, Timed URL), for the same version.
+                @(credentials?.CanDownload == true ? "Leave empty to download with the saved login." : "Needed: no foundryvtt.com login is set up.")
+            </div>
+            <ValidationMessage For="() => form.ReleaseUrl" />
+        </div>
+
+        <div class="mb-3 small">
+            <div>Licence key: @(string.IsNullOrWhiteSpace(credentials?.LicenceKey) ? "not set up, Foundry asks for one on first open" : "from the saved credentials")</div>
+            <div>Admin key: @(string.IsNullOrWhiteSpace(credentials?.AdminKey) ? "not set up, the setup screen has no password" : "from the saved credentials")</div>
+        </div>
+
+        @if (steps.Count > 0)
+        {
+            <ol class="small progress-steps">
+                @foreach (var step in steps)
+                {
+                    <li>@step</li>
+                }
+            </ol>
+        }
+
+        @if (error is not null)
+        {
+            <div class="alert alert-danger">@error</div>
+        }
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary" disabled="@creating">@(creating ? "Creating…" : "Create system")</button>
+            <a class="btn btn-outline-secondary" href="systems">Cancel</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    private sealed record Created(string? Hostname, int Port);
+
+    private readonly NewSystemModel form = new();
+    private List<string> versions = [];
+    private string? defaultVersion;
+    private bool versionsFromHub;
+    private FoundryCredentials? credentials;
+    private readonly List<string> steps = [];
+    private bool loaded;
+    private bool creating;
+    private string? error;
+    private Created? created;
+
+    protected override async Task OnInitializedAsync()
+    {
+        credentials = await CredentialSource.GetAsync();
+        var published = await Versions.GetPublishedAsync();
+        versionsFromHub = published.Count > 0;
+
+        // Default: the configured version (the test stack's image tag), else the newest published.
+        defaultVersion = Options.Value.DefaultVersion ?? published.FirstOrDefault();
+        var inUse = (await Instances.GetPageAsync(pageSize: Paging.MaxPageSize)).Items
+            .Select(i => i.FoundryVersion).Where(v => !string.IsNullOrEmpty(v));
+        versions = DockerHubFoundryVersions.Filter(published
+            .Concat(inUse)
+            .Concat(defaultVersion is null ? [] : [defaultVersion])).ToList();
+        form.Version = defaultVersion ?? versions.FirstOrDefault() ?? "";
+        loaded = true;
+    }
+
+    private async Task CreateAsync()
+    {
+        error = null;
+        steps.Clear();
+        creating = true;
+        var progress = new Progress<string>(step => InvokeAsync(() =>
+        {
+            steps.Add(step);
+            StateHasChanged();
+        }));
+
+        try
+        {
+            var request = new NewServerRequest(form.Version, Blank(form.Hostname), Blank(form.ReleaseUrl),
+                credentials ?? new FoundryCredentials(null, null, null, null));
+            var server = await Provisioner.CreateAsync(request, progress);
+
+            await Instances.AddAsync(new Instance
+            {
+                Name = form.Name.Trim(),
+                ServiceName = server.ServiceName,
+                Hostname = Blank(form.Hostname),
+                FoundryVersion = form.Version,
+                Mode = InstanceMode.Dedicated,
+            });
+            created = new Created(Blank(form.Hostname), server.Port);
+        }
+        catch (ProvisioningException ex)
+        {
+            error = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            error = $"Couldn't create the server: {ex.GetBaseException().Message}";
+        }
+        finally
+        {
+            creating = false;
+        }
+    }
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private sealed class NewSystemModel
+    {
+        [Required(ErrorMessage = "Enter a name."), StringLength(200)]
+        public string Name { get; set; } = "";
+
+        [Required(ErrorMessage = "Pick a version.")]
+        public string Version { get; set; } = "";
+
+        [StringLength(253)]
+        [RegularExpression(@"^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$", ErrorMessage = "A hostname such as frostmaiden.example.com, without https://.")]
+        public string? Hostname { get; set; }
+
+        [Url(ErrorMessage = "Paste the whole download link, starting with https://.")]
+        public string? ReleaseUrl { get; set; }
+    }
+}

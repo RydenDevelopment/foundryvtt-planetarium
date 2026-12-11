@@ -1,0 +1,16 @@
+# Test-only additions to the Planetarium stack, so it can create Foundry servers with the test
+# stack's settings before the Vault exists. Run from deploy/:
+#   docker compose -f compose.yaml -f testing/planetarium.yaml --env-file testing/.env up -d
+# Temporary: goes away when credentials are set in Planetarium itself.
+
+services:
+  planetarium:
+    environment:
+      # Preselected version in "New system": the same tag as the test stack.
+      Foundry__DefaultVersion: ${FOUNDRY_IMAGE_TAG:-14.371}
+      Foundry__CredentialsFile: /run/foundry/credentials.json
+    volumes:
+      - ./testing/secrets/dev.json:/run/foundry/credentials.json:ro
+    # Lets Planetarium's user read the secrets file through its group (chmod 640),
+    # so the file never has to be readable by everyone. 1000 = the file's group id.
+    group_add: ["${FOUNDRY_SECRETS_GID:-1000}"]

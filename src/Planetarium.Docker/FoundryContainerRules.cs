@@ -5,14 +5,24 @@ public static class FoundryContainerRules
 {
     public const string FoundryImage = "felddy/foundryvtt";
     public const string ManagedLabel = "planetarium.managed";
+
+    /// <summary>On containers and volumes Planetarium created: the server they belong to.</summary>
+    public const string InstanceLabel = "planetarium.instance";
     public const string VersionLabel = "planetarium.foundry-version";
+
+    /// <summary>On Planetarium's short-lived helper containers (e.g. reading worlds). Never a Foundry server.</summary>
+    public const string HelperLabel = "planetarium.helper";
 
     /// <summary>The only environment variables Planetarium reads. Others (such as passwords) are never read.</summary>
     public static readonly IReadOnlyList<string> ReadEnvironment = ["FOUNDRY_HOSTNAME", "FOUNDRY_WORLD"];
 
-    /// <summary>A Foundry container: from the felddy/foundryvtt image, or labelled planetarium.managed=true.</summary>
+    /// <summary>
+    /// A Foundry container: from the felddy/foundryvtt image, or labelled planetarium.managed=true.
+    /// Planetarium's own helpers use the Foundry image too, but aren't servers.
+    /// </summary>
     public static bool IsFoundry(string image, IDictionary<string, string>? labels) =>
-        IsManaged(labels) || ImageName(image).Equals(FoundryImage, StringComparison.OrdinalIgnoreCase);
+        !(labels?.ContainsKey(HelperLabel) ?? false)
+        && (IsManaged(labels) || ImageName(image).Equals(FoundryImage, StringComparison.OrdinalIgnoreCase));
 
     public static bool IsManaged(IDictionary<string, string>? labels) =>
         labels is not null && labels.TryGetValue(ManagedLabel, out var value)

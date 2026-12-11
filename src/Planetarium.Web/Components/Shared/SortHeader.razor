@@ -1,9 +1,9 @@
 @* A column header that sorts the list; clicking again flips the direction. *@
-<th class="@CssClass" aria-sort="@(Current == Sort ? (Descending ? "descending" : "ascending") : "none")">
+<div role="columnheader" class="@CssClass" aria-sort="@(Current == Sort ? (Descending ? "descending" : "ascending") : "none")">
     <button class="sort-header" @onclick="() => OnSort.InvokeAsync(Sort)">
         @Title<span class="sort-mark" aria-hidden="true">@(Current == Sort ? (Descending ? " ↓" : " ↑") : "")</span>
     </button>
-</th>
+</div>
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";

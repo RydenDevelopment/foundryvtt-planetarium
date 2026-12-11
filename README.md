@@ -107,7 +107,7 @@ curl -fsSLO https://raw.githubusercontent.com/RydenDevelopment/foundryvtt-planet
 docker compose up -d
 ```
 
-Then open <http://localhost:8080>. See [INSTALLATION.md](INSTALLATION.md) for the full guide and custom settings.
+Then open <http://localhost:31000>. See [INSTALLATION.md](INSTALLATION.md) for the full guide and custom settings.
 
 ## Built with
 

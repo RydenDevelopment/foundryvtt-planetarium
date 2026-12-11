@@ -77,6 +77,60 @@
     `active` and `version`, plus `world`, `system`, `systemVersion`, `users` and `uptime` while a world
     runs. The real Foundry test stack (deploy/testing) runs on this computer now.
 
+- `feature/create-instance` (branched from `feature/running-instances`, PR #7 still open):
+  "New system" creates real Foundry servers (2026-12-11). `IFoundryCredentials` (temporary
+  `JsonFileCredentials` reading the felddy secrets file; the Vault replaces it), `IFoundryVersions`
+  (Docker Hub tags, plain versions only, default from `Foundry:DefaultVersion`), `DockerProvisioner`
+  (pull image, own volume, generic name `foundry-xxxxxx` = stable hostname, first free port from 30000
+  on all addresses, retries the next port if something outside Docker holds it, env vars as the test
+  stack, labels; removes its new volume if a later step fails). Tested end to end: created a real
+  Foundry 14.371 on port 30001 with the user's login from deploy/testing/secrets/dev.json
+  (made group-readable, chmod 640, mounted through `deploy/testing/planetarium.yaml`).
+
+- Archive instead of remove (2026-12-11, user's choices), done on `feature/create-instance`:
+  - Plan: migration `InstanceArchive` adds `instances.archived_utc datetime(6) NULL` (same pattern as
+    `worlds.archived_utc`), for both MySQL and SQLite. Only adds a nullable column: existing rows stay
+    as they are (not archived). Down drops the column.
+  - State before: schema = `DataModelV1`. Databases affected: the local test MySQL in the
+    `planetarium_mysql-data` volume (test data only: two systems) and the in-memory test databases.
+    No real instance data involved, so no backup is taken; the test MySQL can be recreated.
+  - Archive stops the server and sets `archived_utc`; Restore clears it and starts the server.
+  - The Systems page's "Found, not registered" becomes "Archived": archived systems plus Foundry
+    containers never registered. Servers without the `planetarium.managed` label get a "Not managed by
+    Planetarium" pill and can't be deleted from Planetarium.
+  - Delete permanently (managed only, typed-name confirmation): container, its data volume and the row.
+  - Done and tested: 92/92 data tests on SQLite and MySQL 8.4, 18/18 Docker tests. Migration applied
+    to the test MySQL (it only ran the ALTER). In the browser: created a throwaway server, archived it
+    (stopped, moved to Archived), restored it (started, same port), archived and deleted it permanently
+    (container and volume gone; other servers untouched). The dev server shows the pill, no delete.
+  - Note: the binlog shows the three test systems were removed with the old Remove button at
+    15:25 CET, before this change; their servers (foundry-018523, foundry-8ad544, foundry-dev-1) keep
+    running and now show under Archived as not set up in Planetarium.
+
+- Players as connected/accounts (2026-12-11), on `feature/create-instance`: `/api/status` gives only the
+  connected count, so the account total comes from Foundry's `getJoinData` socket.io request (what
+  the join page uses; no sign-in). `FoundryUserAccounts` keeps one Foundry session per server (each
+  /join visit makes a 24-hour session) and caches the count for a minute. Foundry 13 takes the
+  session as a query parameter, 14 as a cookie; both are sent, plus a matching Origin (14 checks it).
+  Tested from inside Docker: 0/1 with nobody signed in, 1/1 with the GM signed in, on Foundry 13.351
+  (Ravenloft) and 14.371 (Rime of the Frostmaiden, world icewind-dale).
+
+- World card and action drawer (2026-12-11), on `feature/create-instance`: `FoundryJoinData` (was
+  `FoundryUserAccounts`) reads the running world's join data: title, description (HTML reduced to
+  text; script/style dropped), next session, last played (JS date string), background, users (name,
+  role, online only). Live only, not stored; cached 10 s. Server buttons moved to a drawer attached
+  under the system card. Tested on 14.371 (Icewind Dale) and 13.351 (Curse of Strahd).
+  The background loads from the hostname when one is set, else from the local port.
+
+- All worlds per server (2026-12-11), on `feature/create-instance`: getJoinData only covers the running
+  world and the setup page needs the admin key, so `DockerWorldSource` reads `Data/worlds/*/world.json`
+  with a helper container: the server's own image, its /data mounted read-only, network none, label
+  `planetarium.helper` (never counted as a server), removed after; cached a minute per server, ~0.4 s.
+  No EXEC permission needed on the socket proxy. `WorldScanner` syncs the worlds table (add, retitle,
+  archive missing, un-archive returning); a failed read changes nothing. Tested: Faerûn shows Sword
+  Coast (running, next session, description) and Icewind Dale; Ravenloft 1; rows in MySQL correct.
+  Not covered by automated tests: WorldScanner's sync (lives in Web, which has no test project).
+
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
 sorting and paging, JOINs, a GROUP BY report, a VIEW, explicit and parameterised SQL from C#, security,
@@ -95,7 +149,8 @@ Plan:
 - CI pipeline is postponed until after the deadline.
 
 ## Next step
-1. User: review and merge PR #5 (data model), then PR #6 (running instances).
+1. User: review and merge PR #8 (`feature/create-instance`: create servers, archive, worlds and players).
+   PRs #5, #6 and #7 are merged.
 2. Course SQL (due 2026-12-16), each put to the user first: seed data for all 14 tables
    (`docs/sql/seed.sql`), a GROUP BY report (e.g. backups per system and month), a VIEW (e.g.
    `v_instance_overview` built from the Systems search), the licence-sharing query, and the course report
@@ -116,6 +171,12 @@ Plan:
     they can't run and what to set, instead of failing inside Docker.
   - Say which values are optional and what happens without them (e.g. no licence key: Foundry asks
     for one on first start; no hostname: only the local link is shown).
+- Creating a server: record it in `jobs` (needs a `Create` job type: schema change and migration),
+  a licence picker in New system once licences live in the Vault.
+- Keep ASP.NET data-protection keys in the data volume: today they're lost when the container is
+  recreated, so forms opened before an update fail their antiforgery check once.
+- A stopped server has no published port in Docker's list, so its local link disappears while it is
+  stopped (read the port from the container's settings instead).
 
 ## Decisions
 - EF Core only. The SQL query mode (called `RawSql` until 2026-12-10, still accepted) runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`

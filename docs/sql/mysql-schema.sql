@@ -264,5 +264,10 @@ ALTER TABLE `instances` ADD CONSTRAINT `fk_instances_secrets` FOREIGN KEY (`admi
 INSERT INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
 VALUES ('20261210153307_DataModelV1', '10.0.15');
 
+ALTER TABLE `instances` ADD `archived_utc` datetime(6) NULL;
+
+INSERT INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
+VALUES ('20261211142934_InstanceArchive', '10.0.15');
+
 COMMIT;
 

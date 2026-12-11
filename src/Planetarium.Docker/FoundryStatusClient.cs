@@ -5,7 +5,7 @@ using Planetarium.Core.Instances;
 namespace Planetarium.Docker;
 
 /// <summary>Asks a Foundry server for GET /api/status.</summary>
-public sealed class FoundryStatusClient(HttpClient http)
+public sealed class FoundryStatusClient(HttpClient http, FoundryJoinData joinData)
 {
     public const string HttpClientName = "foundry-status";
 
@@ -19,7 +19,11 @@ public sealed class FoundryStatusClient(HttpClient http)
                 var dto = await http.GetFromJsonAsync<StatusDto>(new Uri(baseAddress, "api/status"), ct);
                 if (dto is not null)
                 {
-                    return new FoundryStatus(true, dto.Active, dto.Version, dto.World, dto.System, dto.SystemVersion, dto.Users ?? 0);
+                    var details = dto.Active && dto.World is not null
+                        ? await joinData.GetAsync(baseAddress, dto.World, ct)
+                        : null;
+                    return new FoundryStatus(true, dto.Active, dto.Version, dto.World, dto.System, dto.SystemVersion,
+                        dto.Users ?? 0, details);
                 }
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)

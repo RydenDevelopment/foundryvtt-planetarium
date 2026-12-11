@@ -28,6 +28,7 @@ public sealed class SqlInstanceRepository(IDbContextFactory<PlanetariumDbContext
         var values = new Dictionary<string, object?>
         {
             ["Pattern"] = search.LikePattern,
+            ["Archived"] = search.Archived ? 1 : 0,
             ["Sort"] = search.Sort.ToString(),
             ["Descending"] = search.Descending ? 1 : 0,
             ["Skip"] = Paging.Skip(page, pageSize),
@@ -46,7 +47,10 @@ public sealed class SqlInstanceRepository(IDbContextFactory<PlanetariumDbContext
                 r.GetNullableString("licence_label"),
                 r.GetNullableString("launch_world_title"),
                 Convert.ToInt32(r["world_count"]),
-                DateTime.SpecifyKind(Convert.ToDateTime(r["created_utc"]), DateTimeKind.Utc)),
+                DateTime.SpecifyKind(Convert.ToDateTime(r["created_utc"]), DateTimeKind.Utc),
+                r.IsDBNull(r.GetOrdinal("archived_utc"))
+                    ? null
+                    : DateTime.SpecifyKind(Convert.ToDateTime(r["archived_utc"]), DateTimeKind.Utc)),
             ct);
         return new PagedResult<InstanceOverview>(items, total, page, pageSize);
     }

@@ -435,6 +435,28 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         var last = await Instances.SearchAsync(new InstanceSearch(null, InstanceSort.Name, false, 2, 2));
         Assert.Equal((3, 2, false), (last.TotalCount, last.PageCount, last.HasNext));
     }
+
+    [SkippableFact]
+    public async Task Archiving_moves_a_system_to_the_archived_list_and_back()
+    {
+        var frost = await Instances.AddAsync(NewInstance("frostmaiden", "Rime of the Frostmaiden"));
+        await Instances.AddAsync(NewInstance("strahd", "Curse of Strahd"));
+
+        frost.ArchivedUtc = SomeTime;
+        Assert.True(await Instances.UpdateAsync(frost));
+
+        var inUse = await Instances.SearchAsync(new InstanceSearch());
+        var archived = await Instances.SearchAsync(new InstanceSearch(Archived: true));
+        Assert.Equal(["strahd"], inUse.Items.Select(i => i.ServiceName));
+        Assert.Equal((1, 1), (inUse.TotalCount, archived.TotalCount));
+        Assert.Equal(("frostmaiden", SomeTime), (archived.Items[0].ServiceName, archived.Items[0].ArchivedUtc));
+        Assert.Equal("Rime of the Frostmaiden", (await Instances.GetByIdAsync(frost.Id))!.Name); // kept as it was
+
+        frost.ArchivedUtc = null;
+        await Instances.UpdateAsync(frost);
+        Assert.Equal(2, (await Instances.SearchAsync(new InstanceSearch())).TotalCount);
+        Assert.Empty((await Instances.SearchAsync(new InstanceSearch(Archived: true))).Items);
+    }
 }
 
 public sealed class SqlRepositoryTests() : RepositoryTestBase(QueryMode.Sql);
