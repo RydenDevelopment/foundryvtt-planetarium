@@ -1,0 +1,10 @@
+<h3 class="h6 mt-4 mb-2">
+    @Title
+    <span class="small fw-normal text-body-secondary ms-2">generated @GeneratedAt.ToString("yyyy-MM-dd HH:mm:ss")</span>
+</h3>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    [Parameter] public DateTime GeneratedAt { get; set; }
+}

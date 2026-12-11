@@ -1,4 +1,303 @@
 @page "/events"
+@rendermode InteractiveServer
+@using Planetarium.Core.Repositories
+@inject IReportRepository ReportRepository
+@inject IEventRepository EventRepository
 
-<ComingSoon Title="Event log"
-            Description="What happened and when: crashes, started and stopped systems, backups, and changed settings. Failures can be sent to Discord, ntfy or email." />
+<PageTitle>Event log · Planetarium</PageTitle>
+
+<h1>Event log</h1>
+<p class="text-body-secondary">
+    What happened and when: crashes, started and stopped systems, backups, and changed settings.
+</p>
+
+<section class="report-section">
+    <h2 class="h5">Events</h2>
+    @if (log is null)
+    {
+        <p class="text-body-secondary">Loading…</p>
+    }
+    else if (log.TotalCount == 0)
+    {
+        <p class="text-body-secondary">No events yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm event-table">
+                <thead>
+                    <tr>
+                        <th scope="col">When</th>
+                        <th scope="col">Severity</th>
+                        <th scope="col">System</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Message</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in log.Items)
+                    {
+                        <tr>
+                            <td class="date">@When(entry.OccurredUtc)</td>
+                            <td><span class="badge @SeverityClass(entry.Severity)">@entry.Severity</span></td>
+                            <td>
+                                @if (entry.SystemName is null)
+                                {
+                                    <span class="text-body-secondary">Planetarium</span>
+                                }
+                                else
+                                {
+                                    @entry.SystemName
+                                    @if (entry.InstanceId is null)
+                                    {
+                                        <span class="badge text-bg-secondary ms-1">deleted</span>
+                                    }
+                                }
+                            </td>
+                            <td class="type">@entry.Type</td>
+                            <td>@entry.Message</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (log is not null)
+    {
+        <div class="pager">
+            <span class="text-body-secondary small">@log.TotalCount event(s)</span>
+            @if (log.PageCount > 1)
+            {
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-secondary" disabled="@(!log.HasPrevious)" @onclick="() => LoadLogAsync(log.Page - 1)">Previous</button>
+                    <span class="btn btn-outline-secondary disabled">Page @log.Page of @log.PageCount</span>
+                    <button class="btn btn-outline-secondary" disabled="@(!log.HasNext)" @onclick="() => LoadLogAsync(log.Page + 1)">Next</button>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+<section class="report-section">
+    <h2 class="h5">Reports</h2>
+    <div class="report-picker">
+        <label class="visually-hidden" for="report-kind">Report</label>
+        <select id="report-kind" class="form-select" @bind="kind">
+            @foreach (var choice in Enum.GetValues<ReportKind>())
+            {
+                <option value="@choice">@Title(choice)</option>
+            }
+        </select>
+        <button class="btn btn-primary" disabled="@busy" @onclick="GenerateAsync">@(busy ? "Generating…" : "Generate")</button>
+    </div>
+    <p class="small text-body-secondary mt-2 mb-0">@Description(kind)</p>
+
+    @if (error is not null)
+    {
+        <div class="alert alert-danger mt-3">The report couldn't be made: @error</div>
+    }
+    else if (backups is not null)
+    {
+        <ReportHeading Title="@Title(ReportKind.BackupsPerSystem)" GeneratedAt="generatedAt" />
+        @if (backups.Count == 0)
+        {
+            <p class="text-body-secondary">No backups yet.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm report-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">System</th>
+                            <th scope="col" class="num">Backups</th>
+                            <th scope="col" class="num">Manual</th>
+                            <th scope="col" class="num">Total size</th>
+                            <th scope="col" class="num">Average size</th>
+                            <th scope="col">Newest backup</th>
+                            <th scope="col" class="num">Copies pending</th>
+                            <th scope="col" class="num">Copies failed</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in backups)
+                        {
+                            <tr>
+                                <td>
+                                    @row.SystemName
+                                    @if (row.InstanceId is null)
+                                    {
+                                        <span class="badge text-bg-secondary ms-1">deleted</span>
+                                    }
+                                </td>
+                                <td class="num">@row.Backups</td>
+                                <td class="num">@row.ManualBackups</td>
+                                <td class="num">@Size(row.TotalBytes)</td>
+                                <td class="num">@Size(row.AverageBytes)</td>
+                                <td class="date">@When(row.LastBackupUtc)</td>
+                                <td class="num">@row.PendingCopies</td>
+                                <td class="num @(row.FailedCopies > 0 ? "text-danger fw-semibold" : "")">@row.FailedCopies</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row">All systems</th>
+                            <td class="num">@backups.Sum(r => r.Backups)</td>
+                            <td class="num">@backups.Sum(r => r.ManualBackups)</td>
+                            <td class="num">@Size(backups.Sum(r => r.TotalBytes))</td>
+                            <td></td>
+                            <td></td>
+                            <td class="num">@backups.Sum(r => r.PendingCopies)</td>
+                            <td class="num">@backups.Sum(r => r.FailedCopies)</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+    }
+    else if (events is not null)
+    {
+        <ReportHeading Title="@Title(ReportKind.EventsPerSystem)" GeneratedAt="generatedAt" />
+        @if (events.Count == 0)
+        {
+            <p class="text-body-secondary">No events yet.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm report-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">System</th>
+                            <th scope="col" class="num">Events</th>
+                            <th scope="col" class="num">Info</th>
+                            <th scope="col" class="num">Warnings</th>
+                            <th scope="col" class="num">Errors</th>
+                            <th scope="col">Latest event</th>
+                            <th scope="col" class="num">Alerts failed</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in events)
+                        {
+                            <tr>
+                                <td>
+                                    @if (row.SystemName is null)
+                                    {
+                                        <span class="text-body-secondary">Planetarium itself</span>
+                                    }
+                                    else
+                                    {
+                                        @row.SystemName
+                                        @if (row.InstanceId is null)
+                                        {
+                                            <span class="badge text-bg-secondary ms-1">deleted</span>
+                                        }
+                                    }
+                                </td>
+                                <td class="num">@row.Events</td>
+                                <td class="num">@row.Info</td>
+                                <td class="num @(row.Warnings > 0 ? "text-warning fw-semibold" : "")">@row.Warnings</td>
+                                <td class="num @(row.Errors > 0 ? "text-danger fw-semibold" : "")">@row.Errors</td>
+                                <td class="date">@When(row.LastEventUtc)</td>
+                                <td class="num @(row.FailedAlerts > 0 ? "text-danger fw-semibold" : "")">@row.FailedAlerts</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row">All</th>
+                            <td class="num">@events.Sum(r => r.Events)</td>
+                            <td class="num">@events.Sum(r => r.Info)</td>
+                            <td class="num">@events.Sum(r => r.Warnings)</td>
+                            <td class="num">@events.Sum(r => r.Errors)</td>
+                            <td></td>
+                            <td class="num">@events.Sum(r => r.FailedAlerts)</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    private enum ReportKind { BackupsPerSystem, EventsPerSystem }
+
+    private const int EventsPerPage = 25;
+
+    private PagedResult<EventEntry>? log;
+    private ReportKind kind;
+    private bool busy;
+    private string? error;
+    private DateTime generatedAt;
+    private IReadOnlyList<BackupsPerSystem>? backups;
+    private IReadOnlyList<EventsPerSystem>? events;
+
+    protected override Task OnInitializedAsync() => LoadLogAsync(1);
+
+    private async Task LoadLogAsync(int page) => log = await EventRepository.GetLatestAsync(page, EventsPerPage);
+
+    private static string SeverityClass(Planetarium.Core.Domain.EventSeverity severity) => severity switch
+    {
+        Planetarium.Core.Domain.EventSeverity.Error => "text-bg-danger",
+        Planetarium.Core.Domain.EventSeverity.Warning => "text-bg-warning",
+        _ => "text-bg-secondary",
+    };
+
+    private async Task GenerateAsync()
+    {
+        busy = true;
+        error = null;
+        backups = null;
+        events = null;
+        try
+        {
+            switch (kind)
+            {
+                case ReportKind.BackupsPerSystem:
+                    backups = await ReportRepository.BackupsPerSystemAsync();
+                    break;
+                case ReportKind.EventsPerSystem:
+                    events = await ReportRepository.EventsPerSystemAsync();
+                    break;
+            }
+
+            generatedAt = DateTime.Now;
+        }
+        catch (Exception ex)
+        {
+            error = ex.GetBaseException().Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string Title(ReportKind kind) => kind switch
+    {
+        ReportKind.BackupsPerSystem => "Backups per system",
+        ReportKind.EventsPerSystem => "Events per system",
+        _ => kind.ToString(),
+    };
+
+    private static string Description(ReportKind kind) => kind switch
+    {
+        ReportKind.BackupsPerSystem =>
+            "Number of backups, total and average size, newest backup, and copies still pending or failed, per system. Largest total first.",
+        ReportKind.EventsPerSystem =>
+            "Events per system by severity, the latest event, and alerts that couldn't be sent. Most errors first.",
+        _ => "",
+    };
+
+    private static string When(DateTime utc) => utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+
+    private static string Size(long bytes) => bytes switch
+    {
+        >= 1L << 30 => $"{bytes / (double)(1L << 30):0.0} GB",
+        >= 1L << 20 => $"{bytes / (double)(1L << 20):0} MB",
+        _ => $"{bytes / 1024.0:0} KB",
+    };
+}

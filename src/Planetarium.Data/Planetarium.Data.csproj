@@ -4,6 +4,12 @@
     <ProjectReference Include="..\Planetarium.Core\Planetarium.Core.csproj" />
   </ItemGroup>
 
+  <!-- Course demo data (temporary): the scripts in docs/sql, built into the assembly for Settings > Course demo data. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\sql\seed.sql" LogicalName="Planetarium.Data.Demo.seed.sql" />
+    <EmbeddedResource Include="..\..\docs\sql\seed-remove.sql" LogicalName="Planetarium.Data.Demo.seed-remove.sql" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

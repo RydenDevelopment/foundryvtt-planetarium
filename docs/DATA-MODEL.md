@@ -249,6 +249,9 @@ erDiagram
     }
 ```
 
+The diagram shows tables and their keys. The one view, `v_backup_overview`, is not an entity: it is a
+saved query over `backups`, `instances`, `worlds`, `jobs` and `backup_copies` (see section 7).
+
 ## 4. Columns and types
 
 > Keys and constraints (unique, check, foreign key actions) are step 5.
@@ -279,6 +282,7 @@ erDiagram
 | admin_key_secret | varchar(100) | yes | → secrets |
 | launch_world_id | int | yes | → worlds |
 | created_utc | datetime(6) | no | |
+| archived_utc | datetime(6) | yes | `NULL` = in use; set when the system is archived (added 2026-12-11, migration `InstanceArchive`) |
 
 ### worlds
 
@@ -601,5 +605,38 @@ Changes and findings while building it:
   the rebuild, SQLite's `instances.id` is a plain `INTEGER PRIMARY KEY` without `AUTOINCREMENT`: ids are
   still generated, but SQLite may reuse the highest id after it is deleted.
 
+### Archived systems (2026-12-11)
+`instances.archived_utc` (migration `InstanceArchive`): a system that is no longer in use is marked, not
+deleted, so its backups, jobs and events keep pointing at it and it can be restored. The Systems search
+shows either the systems in use or the archived ones, depending on whether `archived_utc` is set.
+
+### View `v_backup_overview` (2026-12-11)
+One row per backup, with:
+
+| Column | From | Notes |
+|---|---|---|
+| backup_id, created_utc, instance_id, world_id, foundry_version, notes, file_name, size_bytes | backups | |
+| instance_name | `COALESCE(instances.name, backups.instance_name)` | The current name; the saved name if the system was deleted |
+| world_title | `COALESCE(worlds.title, backups.world_title)` | The same for the world |
+| job_status, triggered_by | jobs | `NULL` when the job is gone |
+| copies, verified_copies, copied_copies, pending_copies, failed_copies | backup_copies | `COUNT(CASE WHEN status = ... THEN 1 END)` |
+
+- **Why a view:** the backup list and the "backups per system" report need the same five-table join;
+  the view writes it once, and the queries on top stay short.
+- **LEFT JOINs** keep backups whose system, world, job or copies are gone (the foreign keys are
+  `SET NULL`, see section 5).
+- **Read-only:** the view groups rows, so it can't be updated; all changes go to the tables.
+- **Created by hand:** EF Core never creates views, so the `CREATE VIEW` is written in the
+  `BackupOverviewView` migration (the same SQL for MySQL and SQLite). EF maps it as a keyless entity
+  for the Linq query mode.
+
+### Course queries (done 2026-12-11)
+- Test data: `docs/sql/seed.sql` (removal: `seed-remove.sql`).
+- Search with `LIKE`, sorting and paging, with JOINs: `InstanceQueries.Search`.
+- `GROUP BY` reports: `BackupOverviewQueries.BackupsPerSystem` (on the view) and
+  `EventQueries.EventsPerSystem` (with a derived table).
+- Event list with `LIMIT`/`OFFSET`: `EventQueries.Latest`.
+
 ### Still to do
-Test data, search with `LIKE` and paging, JOINs, a `GROUP BY` report and a view.
+Security: a least-privilege MySQL user (GRANTs), SQL injection and referential integrity, written up for
+the course report.

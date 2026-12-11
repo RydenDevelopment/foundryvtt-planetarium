@@ -32,6 +32,39 @@ never pasted into the SQL text, which is what protects against SQL injection. Pa
 The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`; the design behind it is in
 [DATA-MODEL.md](DATA-MODEL.md).
 
+## Test data (seed)
+`docs/sql/seed.sql` fills all 14 tables with a realistic story: a home server running six Foundry
+systems (Rime of the Frostmaiden, Curse of Strahd, Waterdeep: Dragon Heist, Kingmaker, One-shots and the
+archived Tomb of Annihilation) from September to December 2026. It has 11 worlds, two licences that are
+each shared by two systems, weekly backups to a NAS and Backblaze B2 (77 backups, 107 copies, 82 jobs),
+one failed backup, a failed upload, events and the alerts sent for them, and one backup kept from a
+deleted system. All dates are fixed, so the reports give the same numbers every time.
+
+- Load and remove it in Planetarium under **Settings > Course demo data**, or run `seed.sql` and
+  `seed-remove.sql` by hand. Each runs in one transaction: if a statement fails, nothing is kept.
+- The demo rows use fixed ids from 1001, `demo/` secrets and `demo-` service names, so they sit next to
+  real data, and `seed-remove.sql` deletes exactly those rows (children first, in foreign-key order).
+- The INSERT order follows the foreign keys: secrets, licences, instances, worlds, then the launch world
+  is set with an UPDATE (it points at a world of the same system, which must exist first).
+- Secret values are placeholders, never real keys. Demo systems have no Foundry container.
+
+## The view and the reports (GROUP BY)
+Shown in Planetarium under **Event log > Reports**: pick a report, press Generate.
+
+- **View `v_backup_overview`:** one row per backup with its system, world, job status and how many of
+  its copies are Verified, Copied, Pending or Failed. It joins `backups`, `instances`, `worlds`, `jobs`
+  and `backup_copies` with LEFT JOINs, so a backup whose system was deleted still shows (under the name
+  it was made under, via `COALESCE`). EF never creates views, so the `CREATE VIEW` is hand-written in
+  the `BackupOverviewView` migration (the same SQL for MySQL and SQLite) and is in `docs/sql/*-schema.sql`.
+  Try it: `SELECT * FROM v_backup_overview ORDER BY created_utc DESC LIMIT 10;`
+- **Backups per system** (`Queries/BackupOverview.cs`): reads the view and groups by system with
+  `COUNT`, `SUM`, `AVG` and `MAX`, largest total first.
+- **Events per system** (`Queries/Event.cs`): groups `events` by system and counts each severity with
+  `COUNT(CASE WHEN ... THEN 1 END)` (COUNT skips NULL). Failed alerts come from a derived table that
+  counts them per event first, so the join doesn't repeat event rows.
+- Both run from C# in the Sql mode (`SqlReportRepository`) and in the Linq mode (`LinqReportRepository`,
+  which reads the view as a keyless entity); the tests check that both give the same numbers.
+
 ## Running a query in MySQL Workbench / DBeaver
 Each query is a plain SQL string between `"""` markers, with `@Name` parameters.
 In MySQL, `@Name` is also a session variable, so:

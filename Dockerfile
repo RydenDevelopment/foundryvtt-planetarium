@@ -19,6 +19,8 @@ COPY src/Planetarium.Web/Planetarium.Web.csproj src/Planetarium.Web/
 RUN dotnet restore src/Planetarium.Web/Planetarium.Web.csproj -a $TARGETARCH
 
 COPY src/ src/
+# Course demo data (temporary): embedded into Planetarium.Data.
+COPY docs/sql/seed.sql docs/sql/seed-remove.sql docs/sql/
 RUN dotnet publish src/Planetarium.Web/Planetarium.Web.csproj -c Release -a $TARGETARCH \
     --no-restore --self-contained false -p:Version=$VERSION -o /app/publish
 # Empty data folder, copied into the runtime stage with the right owner (no RUN there,

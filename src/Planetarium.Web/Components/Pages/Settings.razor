@@ -6,6 +6,8 @@
 @inject ThemeService Theme
 @inject IJSRuntime JS
 @inject IOptions<StorageOptions> Storage
+@inject Planetarium.Data.Demo.DemoData Demo
+@inject IRepository<Setting, string> SettingsRepository
 
 <PageTitle>Settings · Planetarium</PageTitle>
 
@@ -39,11 +41,87 @@
     </dl>
 </section>
 
+@* Temporary, for the course presentation: remove together with Planetarium.Data/Demo after the course. *@
+<section class="settings-section">
+    <h2 class="h5">Course demo data</h2>
+    <p class="text-body-secondary">
+        Six example systems with worlds, licences, three months of backups, jobs, events and alerts, from
+        <code>docs/sql/seed.sql</code>. They sit next to your real systems and are removed without touching them.
+        Demo systems have no Foundry server, so they show as "No container".
+    </p>
+    @if (demoLoaded is null)
+    {
+        <p class="small text-body-secondary">Checking…</p>
+    }
+    else if (demoLoaded == true)
+    {
+        <p><span class="badge text-bg-success">Loaded</span></p>
+        @if (confirmRemove)
+        {
+            <span class="small me-2">Remove all demo rows? Your real systems stay. You can load it again.</span>
+            <button class="btn btn-sm btn-danger" disabled="@demoBusy" @onclick="RemoveDemoAsync">Remove demo data</button>
+            <button class="btn btn-sm btn-link" disabled="@demoBusy" @onclick="() => confirmRemove = false">Cancel</button>
+        }
+        else
+        {
+            <button class="btn btn-sm btn-outline-danger" disabled="@demoBusy" @onclick="() => confirmRemove = true">Remove demo data</button>
+        }
+    }
+    else
+    {
+        <p><span class="badge text-bg-secondary">Not loaded</span></p>
+        <button class="btn btn-sm btn-primary" disabled="@demoBusy" @onclick="LoadDemoAsync">@(demoBusy ? "Loading…" : "Load demo data")</button>
+    }
+    @if (demoMessage is not null)
+    {
+        <div class="alert @(demoFailed ? "alert-danger" : "alert-success") mt-3 mb-0">@demoMessage</div>
+    }
+</section>
+
 @code {
     private ThemeChoice current;
     private bool saved;
 
-    protected override async Task OnInitializedAsync() => current = await Theme.GetAsync();
+    private bool? demoLoaded;
+    private bool demoBusy;
+    private bool confirmRemove;
+    private string? demoMessage;
+    private bool demoFailed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        current = await Theme.GetAsync();
+        await CheckDemoAsync();
+    }
+
+    private async Task CheckDemoAsync() =>
+        demoLoaded = await SettingsRepository.GetByIdAsync(Planetarium.Data.Demo.DemoData.MarkerSetting) is not null;
+
+    private Task LoadDemoAsync() => RunDemoAsync(Demo.LoadAsync, "Demo data loaded. See Systems and the Overview.");
+
+    private Task RemoveDemoAsync() => RunDemoAsync(Demo.RemoveAsync, "Demo data removed.");
+
+    private async Task RunDemoAsync(Func<CancellationToken, Task> action, string done)
+    {
+        demoBusy = true;
+        confirmRemove = false;
+        demoMessage = null;
+        try
+        {
+            await action(CancellationToken.None);
+            (demoMessage, demoFailed) = (done, false);
+        }
+        catch (Exception ex)
+        {
+            // The script ran in one transaction, so nothing was changed.
+            (demoMessage, demoFailed) = ($"Nothing was changed: {ex.GetBaseException().Message}", true);
+        }
+        finally
+        {
+            demoBusy = false;
+            await CheckDemoAsync();
+        }
+    }
 
     private async Task SetThemeAsync(ThemeChoice choice)
     {

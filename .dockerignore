@@ -8,6 +8,9 @@
 .env
 tests/
 docs/
+# ...except the course demo scripts, which are built into Planetarium.Data (temporary).
+!docs/sql/seed.sql
+!docs/sql/seed-remove.sql
 *.md
 
 # Foundry stack: holds local secrets, never part of the image build
