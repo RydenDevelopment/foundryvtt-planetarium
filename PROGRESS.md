@@ -87,7 +87,7 @@
   Foundry 14.371 on port 30001 with the user's login from deploy/testing/secrets/dev.json
   (made group-readable, chmod 640, mounted through `deploy/testing/planetarium.yaml`).
 
-- Archive instead of remove (2026-12-11, user's choices), in progress on `feature/create-instance`:
+- Archive instead of remove (2026-12-11, user's choices), done on `feature/create-instance`:
   - Plan: migration `InstanceArchive` adds `instances.archived_utc datetime(6) NULL` (same pattern as
     `worlds.archived_utc`), for both MySQL and SQLite. Only adds a nullable column: existing rows stay
     as they are (not archived). Down drops the column.
@@ -99,6 +99,13 @@
     containers never registered. Servers without the `planetarium.managed` label get a "Not managed by
     Planetarium" pill and can't be deleted from Planetarium.
   - Delete permanently (managed only, typed-name confirmation): container, its data volume and the row.
+  - Done and tested: 92/92 data tests on SQLite and MySQL 8.4, 18/18 Docker tests. Migration applied
+    to the test MySQL (it only ran the ALTER). In the browser: created a throwaway server, archived it
+    (stopped, moved to Archived), restored it (started, same port), archived and deleted it permanently
+    (container and volume gone; other servers untouched). The dev server shows the pill, no delete.
+  - Note: the binlog shows the three test systems were removed with the old Remove button at
+    15:25 CET, before this change; their servers (foundry-018523, foundry-8ad544, foundry-dev-1) keep
+    running and now show under Archived as not set up in Planetarium.
 
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
@@ -140,8 +147,11 @@ Plan:
   - Say which values are optional and what happens without them (e.g. no licence key: Foundry asks
     for one on first start; no hostname: only the local link is shown).
 - Creating a server: record it in `jobs` (needs a `Create` job type: schema change and migration),
-  a licence picker in New system once licences live in the Vault, and what Remove does for a server
-  Planetarium created (keep the container and volume, or offer to delete them).
+  a licence picker in New system once licences live in the Vault.
+- Keep ASP.NET data-protection keys in the data volume: today they're lost when the container is
+  recreated, so forms opened before an update fail their antiforgery check once.
+- A stopped server has no published port in Docker's list, so its local link disappears while it is
+  stopped (read the port from the container's settings instead).
 
 ## Decisions
 - EF Core only. The SQL query mode (called `RawSql` until 2026-12-10, still accepted) runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`
