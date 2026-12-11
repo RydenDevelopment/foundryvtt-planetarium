@@ -18,6 +18,9 @@ All notable changes to FoundryVTT Planetarium. The format follows
   Search, sort and page the list; expand a row to see the system's worlds.
 - **Players:** connected users and user accounts in the running world, e.g. 0/1 with only a GM account
   and nobody signed in.
+- **World card:** opening a system shows its running world as Foundry's join page does: picture,
+  title, description, next session, last played, and its users with who is online. The server's
+  buttons (start, stop, edit, archive) sit in a drawer under the system, apart from the world.
 - **Overview:** how many systems are registered, running and in session, and how many players are online.
 - A warning when a licence is chosen that another system already uses.
 - **Archived:** archiving a system stops its server and keeps it (name, hostname, licence, worlds)

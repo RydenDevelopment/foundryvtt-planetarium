@@ -115,6 +115,13 @@
   Tested from inside Docker: 0/1 with nobody signed in, 1/1 with the GM signed in, on Foundry 13.351
   (Ravenloft) and 14.371 (Rime of the Frostmaiden, world icewind-dale).
 
+- World card and action drawer (2026-12-11), on `feature/create-instance`: `FoundryJoinData` (was
+  `FoundryUserAccounts`) reads the running world's join data: title, description (HTML reduced to
+  text; script/style dropped), next session, last played (JS date string), background, users (name,
+  role, online only). Live only, not stored; cached 10 s. Server buttons moved to a drawer attached
+  under the system card. Tested on 14.371 (Icewind Dale) and 13.351 (Curse of Strahd).
+  The background loads from the hostname when one is set, else from the local port.
+
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
 sorting and paging, JOINs, a GROUP BY report, a VIEW, explicit and parameterised SQL from C#, security,
