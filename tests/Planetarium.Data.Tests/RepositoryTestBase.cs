@@ -56,6 +56,8 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Worlds = services.GetRequiredService<IWorldRepository>();
         Licences = services.GetRequiredService<IRepository<Licence, int>>();
         Secrets = services.GetRequiredService<IRepository<Secret, string>>();
+        Settings = services.GetRequiredService<IRepository<Setting, string>>();
+        Demo = services.GetRequiredService<Planetarium.Data.Demo.DemoData>();
     }
 
     protected IInstanceRepository Instances { get; }
@@ -65,6 +67,10 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     protected IRepository<Licence, int> Licences { get; }
 
     protected IRepository<Secret, string> Secrets { get; }
+
+    protected IRepository<Setting, string> Settings { get; }
+
+    protected Planetarium.Data.Demo.DemoData Demo { get; }
 
     // Migrate also creates the MySQL test database.
     public async Task InitializeAsync() => await services.MigratePlanetariumDatabaseAsync();
@@ -456,6 +462,35 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         await Instances.UpdateAsync(frost);
         Assert.Equal(2, (await Instances.SearchAsync(new InstanceSearch())).TotalCount);
         Assert.Empty((await Instances.SearchAsync(new InstanceSearch(Archived: true))).Items);
+    }
+
+    [SkippableFact]
+    public async Task Demo_data_loads_next_to_real_data_and_removes_only_itself()
+    {
+        var before = await Instances.AddAsync(NewInstance("real-before", "Real before"));
+
+        await Demo.LoadAsync();
+        var after = await Instances.AddAsync(NewInstance("real-after", "Real after"));
+
+        Assert.NotNull(await Settings.GetByIdAsync(Planetarium.Data.Demo.DemoData.MarkerSetting));
+        Assert.Equal("Curse of Strahd", (await Instances.GetByIdAsync(1002))!.Name);
+        Assert.Equal(2, (await Worlds.GetByInstanceAsync(1002)).Count);
+        var inUse = await Instances.SearchAsync(new InstanceSearch(PageSize: Paging.MaxPageSize));
+        Assert.Equal(7, inUse.TotalCount); // five demo systems in use, two real ones
+        Assert.True(after.Id > 1006);
+
+        // A second load hits the same keys, fails and is rolled back as a whole.
+        await Assert.ThrowsAnyAsync<Exception>(() => Demo.LoadAsync());
+        Assert.Equal(7, (await Instances.SearchAsync(new InstanceSearch(PageSize: Paging.MaxPageSize))).TotalCount);
+        Assert.Equal(1, (await Instances.SearchAsync(new InstanceSearch(PageSize: Paging.MaxPageSize, Archived: true))).TotalCount);
+
+        await Demo.RemoveAsync();
+
+        var left = (await Instances.SearchAsync(new InstanceSearch(PageSize: Paging.MaxPageSize))).Items.Select(i => i.ServiceName);
+        Assert.Equal(["real-after", "real-before"], left.Order());
+        Assert.Null(await Settings.GetByIdAsync(Planetarium.Data.Demo.DemoData.MarkerSetting));
+        Assert.Null(await Secrets.GetByIdAsync("demo/licence/main"));
+        Assert.NotNull(await Instances.GetByIdAsync(before.Id));
     }
 }
 

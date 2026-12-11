@@ -74,6 +74,10 @@ public static class DependencyInjection
         services.AddSingleton<IRepository<Instance, int>>(sp => sp.GetRequiredService<IInstanceRepository>());
         services.AddSingleton<IRepository<World, int>>(sp => sp.GetRequiredService<IWorldRepository>());
 
+        // Course demo data (temporary, see Demo/DemoData.cs).
+
+        services.AddSingleton<Demo.DemoData>();
+
         return services;
     }
 
