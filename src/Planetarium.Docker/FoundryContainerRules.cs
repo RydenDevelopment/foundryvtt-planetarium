@@ -5,6 +5,9 @@ public static class FoundryContainerRules
 {
     public const string FoundryImage = "felddy/foundryvtt";
     public const string ManagedLabel = "planetarium.managed";
+
+    /// <summary>On containers and volumes Planetarium created: the server they belong to.</summary>
+    public const string InstanceLabel = "planetarium.instance";
     public const string VersionLabel = "planetarium.foundry-version";
 
     /// <summary>The only environment variables Planetarium reads. Others (such as passwords) are never read.</summary>

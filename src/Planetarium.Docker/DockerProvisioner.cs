@@ -144,7 +144,7 @@ public sealed class DockerProvisioner(
     private static Dictionary<string, string> Labels(string serviceName, string version) => new()
     {
         [FoundryContainerRules.ManagedLabel] = "true",
-        ["planetarium.instance"] = serviceName,
+        [FoundryContainerRules.InstanceLabel] = serviceName,
         [FoundryContainerRules.VersionLabel] = version,
     };
 
