@@ -107,6 +107,14 @@
     15:25 CET, before this change; their servers (foundry-018523, foundry-8ad544, foundry-dev-1) keep
     running and now show under Archived as not set up in Planetarium.
 
+- Players as connected/accounts (2026-12-11), on `feature/create-instance`: `/api/status` gives only the
+  connected count, so the account total comes from Foundry's `getJoinData` socket.io request (what
+  the join page uses; no sign-in). `FoundryUserAccounts` keeps one Foundry session per server (each
+  /join visit makes a 24-hour session) and caches the count for a minute. Foundry 13 takes the
+  session as a query parameter, 14 as a cookie; both are sent, plus a matching Origin (14 checks it).
+  Tested on 13.351 from inside Docker: Ravenloft shows 0/1. Not yet tested: 1/1 with the GM signed
+  in, and Foundry 14 (no world running there yet).
+
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
 sorting and paging, JOINs, a GROUP BY report, a VIEW, explicit and parameterised SQL from C#, security,

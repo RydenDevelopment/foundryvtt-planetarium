@@ -16,6 +16,8 @@ All notable changes to FoundryVTT Planetarium. The format follows
   container as a system, edit or archive it, and start, stop or restart it. Each system links to its
   hostname and its local address; the Foundry version is read from the server.
   Search, sort and page the list; expand a row to see the system's worlds.
+- **Players:** connected users and user accounts in the running world, e.g. 0/1 with only a GM account
+  and nobody signed in.
 - **Overview:** how many systems are registered, running and in session, and how many players are online.
 - A warning when a licence is chosen that another system already uses.
 - **Archived:** archiving a system stops its server and keeps it (name, hostname, licence, worlds)
