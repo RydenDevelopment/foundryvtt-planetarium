@@ -81,7 +81,13 @@ else
                             <span class="text-body-secondary">None</span>
                         }
                     </div>
-                    <div role="cell" class="text-end">@(status is { WorldActive: true } ? status.Players : "")</div>
+                    <div role="cell" class="text-end">
+                        @if (status is { WorldActive: true })
+                        {
+                            @* Connected / user accounts in the world (GM included). The total only when Foundry told us. *@
+                            <span title="@(status.UserAccounts is null ? "Connected users" : "Connected users / user accounts in the world")">@status.Players@(status.UserAccounts is { } total ? $"/{total}" : "")</span>
+                        }
+                    </div>
                     <div role="cell">
                         @if (string.IsNullOrEmpty(system.FoundryVersion))
                         {

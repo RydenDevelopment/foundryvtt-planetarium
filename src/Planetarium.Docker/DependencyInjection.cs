@@ -17,6 +17,10 @@ public static class DependencyInjection
                 .WithEndpoint(sp.GetRequiredService<IOptions<DockerOptions>>().Value.ResolveHost())
                 .Build());
 
+        services.AddHttpClient(FoundryUserAccounts.HttpClientName, (sp, http) =>
+                http.Timeout = sp.GetRequiredService<IOptions<DockerOptions>>().Value.StatusTimeout)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
+        services.AddSingleton<FoundryUserAccounts>();
         services.AddHttpClient<FoundryStatusClient>((sp, http) =>
             http.Timeout = sp.GetRequiredService<IOptions<DockerOptions>>().Value.StatusTimeout);
         services.AddSingleton<IFoundryDiscovery, DockerFoundryDiscovery>();
