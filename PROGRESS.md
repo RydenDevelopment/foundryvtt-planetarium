@@ -77,6 +77,16 @@
     `active` and `version`, plus `world`, `system`, `systemVersion`, `users` and `uptime` while a world
     runs. The real Foundry test stack (deploy/testing) runs on this computer now.
 
+- `feature/create-instance` (branched from `feature/running-instances`, PR #7 still open):
+  "New system" creates real Foundry servers (2026-12-11). `IFoundryCredentials` (temporary
+  `JsonFileCredentials` reading the felddy secrets file; the Vault replaces it), `IFoundryVersions`
+  (Docker Hub tags, plain versions only, default from `Foundry:DefaultVersion`), `DockerProvisioner`
+  (pull image, own volume, generic name `foundry-xxxxxx` = stable hostname, first free port from 30000
+  on all addresses, retries the next port if something outside Docker holds it, env vars as the test
+  stack, labels; removes its new volume if a later step fails). Tested end to end: created a real
+  Foundry 14.371 on port 30001 with the user's login from deploy/testing/secrets/dev.json
+  (made group-readable, chmod 640, mounted through `deploy/testing/planetarium.yaml`).
+
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
 sorting and paging, JOINs, a GROUP BY report, a VIEW, explicit and parameterised SQL from C#, security,
@@ -116,6 +126,9 @@ Plan:
     they can't run and what to set, instead of failing inside Docker.
   - Say which values are optional and what happens without them (e.g. no licence key: Foundry asks
     for one on first start; no hostname: only the local link is shown).
+- Creating a server: record it in `jobs` (needs a `Create` job type: schema change and migration),
+  a licence picker in New system once licences live in the Vault, and what Remove does for a server
+  Planetarium created (keep the container and volume, or offer to delete them).
 
 ## Decisions
 - EF Core only. The SQL query mode (called `RawSql` until 2026-12-10, still accepted) runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`

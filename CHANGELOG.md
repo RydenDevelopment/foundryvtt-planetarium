@@ -18,6 +18,9 @@ All notable changes to FoundryVTT Planetarium. The format follows
   Search, sort and page the list; expand a row to see the system's worlds.
 - **Overview:** how many systems are registered, running and in session, and how many players are online.
 - A warning when a licence is chosen that another system already uses.
+- **New system:** Planetarium creates and starts a new Foundry server. Pick a version (published
+  versions from Docker Hub, with a default), optionally a hostname or a timed download link. The
+  server gets its own data volume and the first free port from 30000, open on your network.
 
 ### Fixed
 - The container image was missing Blazor's script (`_framework/blazor.web.js`), so pages in the image

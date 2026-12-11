@@ -113,6 +113,29 @@ Planetarium on, with the port the container publishes for Foundry (for example `
 Planetarium only reads `FOUNDRY_HOSTNAME` and `FOUNDRY_WORLD` from a container's settings, never its
 passwords. Removing a system from Planetarium leaves the container and its data alone.
 
+### Creating Foundry servers (preview)
+
+**New system** on the Systems page creates a Foundry server: it pulls the `felddy/foundryvtt` image
+for the version you pick, gives the server its own data volume and the first free port from 30000
+(open on your network), and starts it. Foundry then downloads and installs itself, which takes
+about a minute. Open it, accept Foundry's licence agreement and log in with the admin key.
+
+Until the Vault exists, the foundryvtt.com login, licence key and admin key come from a secrets file
+in the felddy format. For testing, run Planetarium with the test stack's file:
+
+```bash
+cd deploy
+docker compose -f compose.yaml -f testing/planetarium.yaml --env-file testing/.env up -d
+```
+
+| Setting | What it does |
+|---|---|
+| `Foundry__DefaultVersion` | Version preselected in New system (the test stack's `FOUNDRY_IMAGE_TAG`) |
+| `Foundry__CredentialsFile` | Path to the secrets file inside the Planetarium container |
+| `Foundry__FirstPort` | First port tried for a new server (default 30000) |
+
+Without a saved login, paste a timed download URL from foundryvtt.com in the form instead.
+
 ### What gets installed
 
 | Container | Purpose |
