@@ -163,6 +163,9 @@ Plan:
    button (so more reports can be added); a second report "events per system" sits in the same dropdown.
    `BackupOverviewView` migration (hand-written CREATE VIEW, both providers), `IReportRepository`
    (Sql + Linq), 132/132 tests pass on SQLite and MySQL, checked in the UI with the demo data.
+   Event log also lists the events (newest first, paged, `EventQueries.Latest`, `IEventRepository`).
+   Test stack cleared on the user's request (Foundry servers, their volumes and the database deleted)
+   and restarted with this branch's image; the user loads the demo data from Settings.
 3. Course SQL still to do (due 2026-12-16), each put to the user first: security (a least-privilege
    MySQL user with GRANTs, SQL injection with the `CASE` sorting as example, referential integrity), the
    licence-sharing query (optional), the ER diagram update (`instances.archived_utc`, the view), and the

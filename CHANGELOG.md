@@ -16,6 +16,7 @@ All notable changes to FoundryVTT Planetarium. The format follows
   container as a system, edit or archive it, and start, stop or restart it. Each system links to its
   hostname and its local address; the Foundry version is read from the server.
   Search, sort and page the list; expand a row to see the system's worlds.
+- **Event log:** the events, newest first, with severity, system, type and message, 25 per page.
 - **Reports** under Event log: pick a report and press Generate. Backups per system (count, total and
   average size, newest backup, pending and failed copies) and Events per system (by severity, latest
   event, failed alerts). Backups are read through a new database view, `v_backup_overview`.
