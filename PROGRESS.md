@@ -112,8 +112,8 @@
   the join page uses; no sign-in). `FoundryUserAccounts` keeps one Foundry session per server (each
   /join visit makes a 24-hour session) and caches the count for a minute. Foundry 13 takes the
   session as a query parameter, 14 as a cookie; both are sent, plus a matching Origin (14 checks it).
-  Tested on 13.351 from inside Docker: Ravenloft shows 0/1. Not yet tested: 1/1 with the GM signed
-  in, and Foundry 14 (no world running there yet).
+  Tested from inside Docker: 0/1 with nobody signed in, 1/1 with the GM signed in, on Foundry 13.351
+  (Ravenloft) and 14.371 (Rime of the Frostmaiden, world icewind-dale).
 
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
 The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
