@@ -200,6 +200,84 @@ namespace Planetarium.Data.Migrations.MySql
                         });
                 });
 
+            modelBuilder.Entity("Planetarium.Core.Domain.BackupOverview", b =>
+                {
+                    b.Property<int>("BackupId")
+                        .HasColumnType("int")
+                        .HasColumnName("backup_id");
+
+                    b.Property<long>("CopiedCopies")
+                        .HasColumnType("bigint")
+                        .HasColumnName("copied_copies");
+
+                    b.Property<long>("Copies")
+                        .HasColumnType("bigint")
+                        .HasColumnName("copies");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("created_utc");
+
+                    b.Property<long>("FailedCopies")
+                        .HasColumnType("bigint")
+                        .HasColumnName("failed_copies");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("longtext")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("FoundryVersion")
+                        .IsRequired()
+                        .HasColumnType("longtext")
+                        .HasColumnName("foundry_version");
+
+                    b.Property<int?>("InstanceId")
+                        .HasColumnType("int")
+                        .HasColumnName("instance_id");
+
+                    b.Property<string>("InstanceName")
+                        .IsRequired()
+                        .HasColumnType("longtext")
+                        .HasColumnName("instance_name");
+
+                    b.Property<string>("JobStatus")
+                        .HasColumnType("longtext")
+                        .HasColumnName("job_status");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("longtext")
+                        .HasColumnName("notes");
+
+                    b.Property<long>("PendingCopies")
+                        .HasColumnType("bigint")
+                        .HasColumnName("pending_copies");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("TriggeredBy")
+                        .HasColumnType("longtext")
+                        .HasColumnName("triggered_by");
+
+                    b.Property<long>("VerifiedCopies")
+                        .HasColumnType("bigint")
+                        .HasColumnName("verified_copies");
+
+                    b.Property<int?>("WorldId")
+                        .HasColumnType("int")
+                        .HasColumnName("world_id");
+
+                    b.Property<string>("WorldTitle")
+                        .HasColumnType("longtext")
+                        .HasColumnName("world_title");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("v_backup_overview", (string)null);
+                });
+
             modelBuilder.Entity("Planetarium.Core.Domain.BackupSchedule", b =>
                 {
                     b.Property<int>("Id")

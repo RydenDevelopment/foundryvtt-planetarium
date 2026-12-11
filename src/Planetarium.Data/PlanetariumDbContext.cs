@@ -38,6 +38,9 @@ public abstract class PlanetariumDbContext(DbContextOptions options) : DbContext
 
     public DbSet<EventDelivery> EventDeliveries => Set<EventDelivery>();
 
+    /// <summary>The <c>v_backup_overview</c> view (read-only; created by the BackupOverviewView migration).</summary>
+    public DbSet<BackupOverview> BackupOverviews => Set<BackupOverview>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Secret>(e =>
@@ -306,6 +309,31 @@ public abstract class PlanetariumDbContext(DbContextOptions options) : DbContext
                 .HasConstraintName("fk_event_deliveries_events").OnDelete(DeleteBehavior.Cascade);
             e.HasOne<NotificationTarget>().WithMany().HasForeignKey(d => d.TargetId)
                 .HasConstraintName("fk_event_deliveries_targets").OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // A view, not a table: EF reads it but never creates or changes it. The CREATE VIEW is
+        // hand-written in the BackupOverviewView migrations.
+        modelBuilder.Entity<BackupOverview>(e =>
+        {
+            e.ToView("v_backup_overview");
+            e.HasNoKey();
+            e.Property(v => v.BackupId).HasColumnName("backup_id");
+            e.Property(v => v.CreatedUtc).HasColumnName("created_utc");
+            e.Property(v => v.InstanceId).HasColumnName("instance_id");
+            e.Property(v => v.InstanceName).HasColumnName("instance_name");
+            e.Property(v => v.WorldId).HasColumnName("world_id");
+            e.Property(v => v.WorldTitle).HasColumnName("world_title");
+            e.Property(v => v.FoundryVersion).HasColumnName("foundry_version");
+            e.Property(v => v.Notes).HasColumnName("notes");
+            e.Property(v => v.FileName).HasColumnName("file_name");
+            e.Property(v => v.SizeBytes).HasColumnName("size_bytes");
+            e.Property(v => v.JobStatus).HasColumnName("job_status").HasConversion<string>();
+            e.Property(v => v.TriggeredBy).HasColumnName("triggered_by").HasConversion<string>();
+            e.Property(v => v.Copies).HasColumnName("copies");
+            e.Property(v => v.VerifiedCopies).HasColumnName("verified_copies");
+            e.Property(v => v.CopiedCopies).HasColumnName("copied_copies");
+            e.Property(v => v.PendingCopies).HasColumnName("pending_copies");
+            e.Property(v => v.FailedCopies).HasColumnName("failed_copies");
         });
 
         NameForeignKeyIndexes(modelBuilder);
