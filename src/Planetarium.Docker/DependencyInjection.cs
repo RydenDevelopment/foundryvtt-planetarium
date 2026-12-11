@@ -25,6 +25,7 @@ public static class DependencyInjection
             http.Timeout = sp.GetRequiredService<IOptions<DockerOptions>>().Value.StatusTimeout);
         services.AddSingleton<IFoundryDiscovery, DockerFoundryDiscovery>();
         services.AddSingleton<IInstanceController, DockerController>();
+        services.AddSingleton<IWorldSource, DockerWorldSource>();
 
         // Creating servers. Credentials come from a file for now; the Vault replaces JsonFileCredentials later.
         services.Configure<FoundryOptions>(configuration.GetSection(FoundryOptions.SectionName));

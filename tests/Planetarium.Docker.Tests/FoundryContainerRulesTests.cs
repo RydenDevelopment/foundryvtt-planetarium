@@ -23,6 +23,7 @@ public class FoundryContainerRulesTests
     {
         Assert.True(FoundryContainerRules.IsFoundry("busybox:1.37", Labels(("planetarium.managed", "true"))));
         Assert.False(FoundryContainerRules.IsFoundry("busybox:1.37", Labels(("planetarium.managed", "false"))));
+        Assert.False(FoundryContainerRules.IsFoundry("felddy/foundryvtt:14.371", Labels(("planetarium.helper", "worlds"))));
     }
 
     [Theory]

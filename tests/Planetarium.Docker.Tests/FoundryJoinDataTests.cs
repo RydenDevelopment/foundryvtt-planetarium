@@ -51,3 +51,25 @@ public class FoundryJoinDataTests
             details.Users);
     }
 }
+
+public class DockerWorldSourceTests
+{
+    [Fact]
+    public void A_world_json_line_is_read_with_text_description_and_dates()
+    {
+        var world = DockerWorldSource.Parse("""
+            {"id":"sword-coast","title":"Sword Coast","system":"dnd5e","systemVersion":"6.1.2","description":"<p>This is a <em>Sword Coast</em> World!</p>","nextSession":"2027-01-01T19:19:00.000Z","lastPlayed":"Fri Dec 11 2026 16:19:41 GMT+0100 (Central European Standard Time)","background":null}
+            """)!;
+
+        Assert.Equal(("sword-coast", "Sword Coast", "dnd5e", "6.1.2"), (world.FoundryId, world.Title, world.GameSystem, world.GameSystemVersion));
+        Assert.Equal("This is a Sword Coast World!", world.Description);
+        Assert.Equal(new DateTimeOffset(2027, 1, 1, 19, 19, 0, TimeSpan.Zero), world.NextSession);
+        Assert.Equal(new DateTimeOffset(2026, 12, 11, 16, 19, 41, TimeSpan.FromHours(1)), world.LastPlayed);
+        Assert.Null(world.BackgroundPath);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""{"title":"No id"}""")]
+    public void Lines_without_a_world_are_skipped(string line) => Assert.Null(DockerWorldSource.Parse(line));
+}
