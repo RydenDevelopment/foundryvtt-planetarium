@@ -192,6 +192,7 @@ public sealed class DockerProvisioner(
     }
 
     private static bool IsPortTaken(DockerApiException ex) =>
-        ex.ResponseBody.Contains("address already in use", StringComparison.OrdinalIgnoreCase)
-        || ex.ResponseBody.Contains("port is already allocated", StringComparison.OrdinalIgnoreCase);
+        ex.ResponseBody is { } body
+        && (body.Contains("address already in use", StringComparison.OrdinalIgnoreCase)
+            || body.Contains("port is already allocated", StringComparison.OrdinalIgnoreCase));
 }

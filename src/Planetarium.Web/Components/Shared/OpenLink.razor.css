@@ -1,0 +1,19 @@
+.open-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.5rem;
+    color: var(--bs-link-color);
+}
+
+    .open-link:hover {
+        background: var(--bs-tertiary-bg);
+        color: var(--bs-link-hover-color);
+    }
+
+    .open-link.disabled {
+        color: var(--bs-secondary-color);
+        opacity: 0.4;
+    }

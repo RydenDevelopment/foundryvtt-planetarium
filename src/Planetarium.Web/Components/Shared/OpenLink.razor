@@ -1,0 +1,31 @@
+@* Opens a system in a new tab: its hostname if it has one, else the port published on this host. *@
+@inject NavigationManager Navigation
+
+@if (Address is { } address)
+{
+    <a class="open-link" href="@address" target="_blank" rel="noopener" @onclick:stopPropagation
+       aria-label="@($"Open {address}")" title="@address">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M9 2h5v5h-1.5V4.56L7.53 9.53 6.47 8.47l4.97-4.97H9V2zM3 4h4v1.5H3.5v7h7V9H12v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" />
+        </svg>
+    </a>
+}
+else
+{
+    <span class="open-link disabled" aria-label="No hostname or published port yet" title="No hostname or published port yet">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M9 2h5v5h-1.5V4.56L7.53 9.53 6.47 8.47l4.97-4.97H9V2zM3 4h4v1.5H3.5v7h7V9H12v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" />
+        </svg>
+    </span>
+}
+
+@code {
+    [Parameter] public string? Hostname { get; set; }
+
+    /// <summary>The port Foundry is published on, on the same host as Planetarium.</summary>
+    [Parameter] public int? PublishedPort { get; set; }
+
+    private string? Address => Hostname is not null
+        ? $"https://{Hostname}"
+        : PublishedPort is { } port ? $"http://{new Uri(Navigation.BaseUri).Host}:{port}" : null;
+}

@@ -32,7 +32,7 @@ public sealed class DockerController(IDockerClient docker) : IInstanceController
         // Only volumes Planetarium made for this server: never a shared or hand-made one.
         var volumes = (container.Mounts ?? [])
             .Where(m => m.Type == "volume" && !string.IsNullOrEmpty(m.Name))
-            .Select(m => m.Name)
+            .Select(m => m.Name!)
             .ToList();
 
         await docker.Containers.RemoveContainerAsync(container.ID, new ContainerRemoveParameters { Force = true }, ct);

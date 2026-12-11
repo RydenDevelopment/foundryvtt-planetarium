@@ -16,56 +16,77 @@
         width: 16rem;
     }
 
-.expand-col {
-    width: 1.5rem;
-    color: var(--bs-secondary-color);
+/* Systems as rounded cards; the same columns line up in every card and in the header above. */
+.system-grid {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1.6fr) 6.5rem minmax(6rem, 1.4fr) 4rem 4.5rem minmax(4rem, 1fr) 5.5rem 2rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1rem;
 }
 
-.system-row {
+.systems-head {
+    padding-top: 0;
+    padding-bottom: 0.35rem;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+.system-card {
+    border: 1px solid var(--pl-border);
+    border-radius: 0.75rem;
+    background: var(--bs-body-bg);
+    margin-bottom: 0.5rem;
+}
+
+    .system-card.empty {
+        padding: 0.75rem 1rem;
+    }
+
+    .system-card.open {
+        margin-bottom: 0.35rem;
+    }
+
+.system-summary {
     cursor: pointer;
+    border-radius: 0.75rem;
 }
 
-    .system-row:hover > td {
+    .system-summary:hover {
         background: var(--bs-tertiary-bg);
     }
 
-    .system-row.open > td {
-        border-bottom-color: transparent;
+    .system-summary:focus-visible {
+        outline: 2px solid var(--bs-focus-ring-color);
+        outline-offset: 2px;
     }
 
-.system-detail > td {
+/* The worlds panel: the same card look, indented under its system. */
+.system-detail {
+    margin: 0 0 0.75rem 2rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--pl-border);
+    border-radius: 0.75rem;
     background: var(--pl-row-detail-bg);
 }
 
-.detail-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    padding-bottom: 0.25rem;
+/* Narrower windows: drop players, licence and worlds first, then the running world. */
+@media (max-width: 1000px) {
+    .system-grid {
+        grid-template-columns: minmax(8rem, 1.6fr) 6.5rem minmax(6rem, 1.4fr) 4.5rem 2rem;
+    }
+
+        .system-grid > :nth-child(4), .system-grid > :nth-child(6), .system-grid > :nth-child(7) {
+            display: none;
+        }
 }
 
-.pager {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
+@media (max-width: 700px) {
+    .system-grid {
+        grid-template-columns: 1fr 6.5rem 4.5rem 2rem;
+    }
 
-
-.archived-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-}
-
-.archived-info {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.archived-actions {
-    flex: 0 0 auto;
-    flex-wrap: nowrap;
-    padding-bottom: 0;
+        .system-grid > :nth-child(3) {
+            display: none;
+        }
 }
