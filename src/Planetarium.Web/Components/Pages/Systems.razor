@@ -6,6 +6,7 @@
 @inject IWorldRepository WorldRepository
 @inject FoundryOverview Live
 @inject IInstanceController Controller
+@inject NavigationManager Navigation
 
 <PageTitle>Systems · Planetarium</PageTitle>
 
@@ -73,7 +74,7 @@ else
                     <div role="cell">
                         @if (status is { WorldActive: true })
                         {
-                            <div>@status.World</div>
+                            <div>@(status.Details?.Title ?? status.World)</div>
                             <div class="small text-body-secondary">Game system: @status.GameSystem</div>
                         }
                         else if (status is { Reachable: true })
@@ -118,54 +119,68 @@ else
             </div>
             @if (open)
             {
+                @* Server controls slide out from under the system card; the worlds card below only describes worlds. *@
+                <div class="system-drawer" role="group" aria-label="@($"Manage {system.Name}")">
+                    @if (container is null)
+                    {
+                        <span class="small text-body-secondary">Its container isn't on this Docker host.</span>
+                    }
+                    else if (container.State == ContainerState.Running)
+                    {
+                        <button class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="() => ControlAsync(system, Action.Restart)">Restart</button>
+                        <button class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="() => ControlAsync(system, Action.Stop)">Stop</button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-sm btn-outline-success" disabled="@busy" @onclick="() => ControlAsync(system, Action.Start)">Start</button>
+                    }
+                    <a class="btn btn-sm btn-outline-secondary" href="@($"systems/{system.Id}/edit")">Edit</a>
+                    @if (confirmArchive == system.Id)
+                    {
+                        <span class="small ms-2">Archive @system.Name? Its server stops; its worlds and settings stay, and you can restore it.</span>
+                        <button class="btn btn-sm btn-warning" disabled="@busy" @onclick="() => ArchiveAsync(system)">Archive</button>
+                        <button class="btn btn-sm btn-link" @onclick="() => confirmArchive = null">Cancel</button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-sm btn-outline-warning" disabled="@busy" @onclick="() => confirmArchive = system.Id">Archive</button>
+                    }
+                </div>
+
                 <div class="system-detail">
-                    <section class="mb-3">
-                        <h2 class="h6">Worlds</h2>
-                        @if (!worldsBySystem.TryGetValue(system.Id, out var worlds) || worlds.Count == 0)
-                        {
-                            <NotAvailable Text="Not read yet. Reading worlds from Foundry comes in a later part." />
-                        }
-                        else
-                        {
-                            <ul class="list-unstyled mb-0">
-                                @foreach (var world in worlds)
-                                {
-                                    <li class="@(world.ArchivedUtc is null ? "" : "text-body-secondary")">
-                                        @world.Title
-                                        @if (world.Title == system.LaunchWorldTitle) { <span class="badge text-bg-light ms-1">launches on start</span> }
-                                        @if (status?.WorldActive == true && status.World == world.FoundryId) { <span class="badge text-bg-success ms-1">running</span> }
-                                        @if (world.ArchivedUtc is not null) { <span class="small ms-1">(archived)</span> }
-                                    </li>
-                                }
-                            </ul>
-                        }
-                    </section>
-                    <div class="detail-actions">
-                        @if (container is null)
-                        {
-                            <span class="small text-body-secondary">Its container isn't on this Docker host.</span>
-                        }
-                        else if (container.State == ContainerState.Running)
-                        {
-                            <button class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="() => ControlAsync(system, Action.Restart)">Restart</button>
-                            <button class="btn btn-sm btn-outline-secondary" disabled="@busy" @onclick="() => ControlAsync(system, Action.Stop)">Stop</button>
-                        }
-                        else
-                        {
-                            <button class="btn btn-sm btn-outline-success" disabled="@busy" @onclick="() => ControlAsync(system, Action.Start)">Start</button>
-                        }
-                        <a class="btn btn-sm btn-outline-secondary" href="@($"systems/{system.Id}/edit")">Edit</a>
-                        @if (confirmArchive == system.Id)
-                        {
-                            <span class="small ms-2">Archive @system.Name? Its server stops; its worlds and settings stay, and you can restore it.</span>
-                            <button class="btn btn-sm btn-warning" disabled="@busy" @onclick="() => ArchiveAsync(system)">Archive</button>
-                            <button class="btn btn-sm btn-link" @onclick="() => confirmArchive = null">Cancel</button>
-                        }
-                        else
-                        {
-                            <button class="btn btn-sm btn-outline-warning" disabled="@busy" @onclick="() => confirmArchive = system.Id">Archive</button>
-                        }
-                    </div>
+                    @if (status is { WorldActive: true, Details: { } world })
+                    {
+                        <WorldCard Details="world" GameSystem="@status.GameSystem" GameSystemVersion="@status.GameSystemVersion"
+                                   ServerAddress="@ServerAddress(system.Hostname, container?.PublishedPort)" />
+                    }
+                    else if (status is { WorldActive: true })
+                    {
+                        <h2 class="h6 mb-1">@status.World</h2>
+                        <NotAvailable Text="Running, but its details couldn't be read from Foundry." />
+                    }
+                    else
+                    {
+                        <p class="text-body-secondary mb-0">No world is running.</p>
+                    }
+
+                    @if (worldsBySystem.TryGetValue(system.Id, out var worlds) && worlds.Count > 0)
+                    {
+                        <h3 class="h6 mt-3">All worlds</h3>
+                        <ul class="list-unstyled mb-0">
+                            @foreach (var w in worlds)
+                            {
+                                <li class="@(w.ArchivedUtc is null ? "" : "text-body-secondary")">
+                                    @w.Title
+                                    @if (w.Title == system.LaunchWorldTitle) { <span class="badge text-bg-light ms-1">launches on start</span> }
+                                    @if (w.ArchivedUtc is not null) { <span class="small ms-1">(archived)</span> }
+                                </li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <p class="small mt-3 mb-0"><NotAvailable Text="Other worlds on this server: not read yet, a later part." /></p>
+                    }
                 </div>
             }
         }
@@ -353,6 +368,11 @@ else
             worldsBySystem[id] = await WorldRepository.GetByInstanceAsync(id);
         }
     }
+
+    /// <summary>Where the browser reaches the server: its hostname, else the published port on this host.</summary>
+    private string? ServerAddress(string? hostname, int? port) =>
+        hostname is not null ? $"https://{hostname}/"
+        : port is { } p ? $"http://{new Uri(Navigation.BaseUri).Host}:{p}/" : null;
 
     private async Task KeyToggleAsync(KeyboardEventArgs e, int id)
     {

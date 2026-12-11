@@ -1,0 +1,72 @@
+@* The running world, as its join page shows it: picture, title, description, next session and users. *@
+
+<div class="world-card">
+    @if (BackgroundUrl is { } background)
+    {
+        <img class="world-banner" src="@background" alt="" loading="lazy" />
+    }
+    <div class="world-body">
+        <div class="d-flex align-items-baseline gap-2 flex-wrap">
+            <h2 class="h5 mb-0">@Details.Title</h2>
+            <span class="badge text-bg-success">running</span>
+            @if (GameSystem is not null)
+            {
+                <span class="small text-body-secondary">@GameSystem @GameSystemVersion</span>
+            }
+        </div>
+
+        @if (Details.Description is { } description)
+        {
+            <p class="world-description mt-2 mb-0">@description</p>
+        }
+        else
+        {
+            <p class="small text-body-secondary mt-2 mb-0">No description.</p>
+        }
+
+        <dl class="world-facts mt-3 mb-0">
+            <dt>Next session</dt>
+            <dd>@(Details.NextSession is { } next ? next.ToLocalTime().ToString("ddd d MMM yyyy, HH:mm") : "Not set")</dd>
+            <dt>Last played</dt>
+            <dd>@(Details.LastPlayed is { } last ? last.ToLocalTime().ToString("ddd d MMM yyyy, HH:mm") : "Not known")</dd>
+            <dt>Users</dt>
+            <dd>
+                <ul class="list-unstyled mb-0">
+                    @foreach (var user in Details.Users)
+                    {
+                        <li>
+                            <span class="online-dot @(user.Online ? "on" : "")" aria-hidden="true"></span>
+                            @user.Name
+                            <span class="small text-body-secondary">@RoleName(user.Role)@(user.Online ? ", online" : "")</span>
+                        </li>
+                    }
+                </ul>
+            </dd>
+        </dl>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public WorldDetails Details { get; set; } = default!;
+
+    [Parameter] public string? GameSystem { get; set; }
+
+    [Parameter] public string? GameSystemVersion { get; set; }
+
+    /// <summary>Where the browser reaches the server, for the background picture; null hides it.</summary>
+    [Parameter] public string? ServerAddress { get; set; }
+
+    private string? BackgroundUrl =>
+        ServerAddress is not null && Details.BackgroundPath is { } path && !path.Contains("..")
+            ? Uri.TryCreate(new Uri(ServerAddress), path.TrimStart('/'), out var url) && url.Scheme is "http" or "https" ? url.ToString() : null
+            : null;
+
+    private static string RoleName(WorldUserRole role) => role switch
+    {
+        WorldUserRole.Gamemaster => "Gamemaster",
+        WorldUserRole.Assistant => "Assistant GM",
+        WorldUserRole.Trusted => "Trusted player",
+        WorldUserRole.Player => "Player",
+        _ => "No access",
+    };
+}

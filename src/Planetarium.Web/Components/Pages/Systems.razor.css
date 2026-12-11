@@ -44,7 +44,9 @@
     }
 
     .system-card.open {
-        margin-bottom: 0.35rem;
+        margin-bottom: 0;
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
     }
 
 .system-summary {
@@ -61,7 +63,33 @@
         outline-offset: 2px;
     }
 
-/* The worlds panel: the same card look, indented under its system. */
+/* Server controls, slid out from under the open card: same width, no gap, rounded below. */
+.system-drawer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--pl-border);
+    border-top: 0;
+    border-radius: 0 0 0.75rem 0.75rem;
+    background: var(--pl-row-detail-bg);
+    box-shadow: inset 0 6px 6px -6px rgba(0, 0, 0, 0.35);
+    animation: drawer-out 160ms ease-out;
+    transform-origin: top;
+}
+
+@keyframes drawer-out {
+    from { opacity: 0; transform: scaleY(0.6); }
+    to { opacity: 1; transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .system-drawer { animation: none; }
+}
+
+/* The worlds card: the same card look, indented under its system. */
 .system-detail {
     margin: 0 0 0.75rem 2rem;
     padding: 0.75rem 1rem;
