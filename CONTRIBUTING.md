@@ -24,7 +24,7 @@ cd deploy
 docker compose -f compose.yaml -f compose.build.yaml up -d --build
 ```
 
-Open <http://localhost:8080>.
+Open <http://localhost:31000>.
 
 ### Run the app on your machine
 
@@ -49,7 +49,7 @@ the defaults in `.env.example`. Connect any MySQL client to `127.0.0.1:3306` to 
 | `STORAGE_PROVIDER`, `STORAGE_QUERYMODE` | `MySql`, `Sql` | For the `app` profile container |
 
 To run the app as a container next to this MySQL instead:
-`docker compose -f compose.dev.yaml --profile app up -d --build` (port 8080, so not together with
+`docker compose -f compose.dev.yaml --profile app up -d --build` (port 31000, so not together with
 the full stack).
 
 Without MySQL, use SQLite (the file is created in `src/Planetarium.Web/data/`):

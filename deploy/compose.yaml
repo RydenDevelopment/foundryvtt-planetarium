@@ -3,7 +3,7 @@
 #
 #   docker compose up -d
 #
-# then open http://localhost:8080. Everything else (Foundry credentials, instances,
+# then open http://localhost:31000. Everything else (Foundry credentials, instances,
 # Cloudflare Tunnel) is set up in Planetarium. Planetarium creates, changes and removes
 # the Foundry containers (and cloudflared) itself through the Docker API; it never
 # changes this file.
@@ -30,8 +30,8 @@ services:
       # Docker API, through the socket proxy (never the raw socket).
       DOCKER_HOST: tcp://docker-proxy:2375
     ports:
-      # Local only. To open it to your LAN, set PLANETARIUM_PORT=8080 in .env.
-      - "${PLANETARIUM_PORT:-127.0.0.1:8080}:8080"
+      # Local only. To open it to your LAN, set PLANETARIUM_PORT=31000 in .env.
+      - "${PLANETARIUM_PORT:-127.0.0.1:31000}:8080"
     volumes:
       # Planetarium's own state. Foundry instances get their own volumes.
       - planetarium-data:/app/data

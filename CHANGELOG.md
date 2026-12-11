@@ -31,6 +31,7 @@ All notable changes to FoundryVTT Planetarium. The format follows
   couldn't respond to clicks. 0.1.0 had the same problem, unnoticed because its page needed no clicks.
 
 ### Changed
+- The web interface now defaults to port 31000 (was 8080), next to the Foundry servers' range from 30000.
 - The database now holds Planetarium's full data model: instances, worlds, licences, secrets, settings,
   jobs, events, backups, backup destinations and schedules, and notification targets. An existing 0.1.0
   database is upgraded automatically at startup.
