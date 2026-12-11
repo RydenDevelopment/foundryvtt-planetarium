@@ -1,4 +1,4 @@
-@* The running world, as its join page shows it: picture, title, description, next session and users. *@
+@* A world as its join page shows it: picture, title, description, next session; users only while it runs. *@
 
 <div class="world-card">
     @if (BackgroundUrl is { } background)
@@ -8,7 +8,14 @@
     <div class="world-body">
         <div class="d-flex align-items-baseline gap-2 flex-wrap">
             <h2 class="h5 mb-0">@Details.Title</h2>
-            <span class="badge text-bg-success">running</span>
+            @if (Running)
+            {
+                <span class="badge text-bg-success">running</span>
+            }
+            @if (LaunchesOnStart)
+            {
+                <span class="badge text-bg-secondary">launches on start</span>
+            }
             @if (GameSystem is not null)
             {
                 <span class="small text-body-secondary">@GameSystem @GameSystemVersion</span>
@@ -29,6 +36,8 @@
             <dd>@(Details.NextSession is { } next ? next.ToLocalTime().ToString("ddd d MMM yyyy, HH:mm") : "Not set")</dd>
             <dt>Last played</dt>
             <dd>@(Details.LastPlayed is { } last ? last.ToLocalTime().ToString("ddd d MMM yyyy, HH:mm") : "Not known")</dd>
+            @if (Running)
+            {
             <dt>Users</dt>
             <dd>
                 <ul class="list-unstyled mb-0">
@@ -42,12 +51,18 @@
                     }
                 </ul>
             </dd>
+            }
         </dl>
     </div>
 </div>
 
 @code {
     [Parameter, EditorRequired] public WorldDetails Details { get; set; } = default!;
+
+    /// <summary>True for the running world: shows the badge and its users (who is online is only known then).</summary>
+    [Parameter] public bool Running { get; set; }
+
+    [Parameter] public bool LaunchesOnStart { get; set; }
 
     [Parameter] public string? GameSystem { get; set; }
 

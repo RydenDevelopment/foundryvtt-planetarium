@@ -7,6 +7,7 @@
 @inject FoundryOverview Live
 @inject IInstanceController Controller
 @inject NavigationManager Navigation
+@inject WorldScanner Scanner
 
 <PageTitle>Systems · Planetarium</PageTitle>
 
@@ -113,7 +114,16 @@ else
                             }
                         }
                     </div>
-                    <div role="cell"><NotAvailable Reason="Reading worlds from Foundry comes in a later part" /></div>
+                    <div role="cell">
+                        @if (foundBySystem.TryGetValue(system.Id, out var foundHere))
+                        {
+                            @foundHere.Count
+                        }
+                        else
+                        {
+                            <NotAvailable Reason="The server's worlds couldn't be read (is its container here?)" />
+                        }
+                    </div>
                     <div role="cell" class="text-end"><OpenLink Hostname="@system.Hostname" PublishedPort="container?.PublishedPort" /></div>
                 </div>
             </div>
@@ -148,38 +158,50 @@ else
                 </div>
 
                 <div class="system-detail">
-                    @if (status is { WorldActive: true, Details: { } world })
-                    {
-                        <WorldCard Details="world" GameSystem="@status.GameSystem" GameSystemVersion="@status.GameSystemVersion"
-                                   ServerAddress="@ServerAddress(system.Hostname, container?.PublishedPort)" />
+                    @{
+                        var found = foundBySystem.GetValueOrDefault(system.Id);
+                        var rows = worldsBySystem.GetValueOrDefault(system.Id) ?? [];
+                        var current = rows.Where(w => w.ArchivedUtc is null)
+                            .OrderByDescending(w => status is { WorldActive: true } && status.World == w.FoundryId)
+                            .ThenBy(w => w.Title, StringComparer.OrdinalIgnoreCase)
+                            .ToList();
+                        var gone = rows.Where(w => w.ArchivedUtc is not null).ToList();
                     }
-                    else if (status is { WorldActive: true })
+                    @if (current.Count == 0)
                     {
-                        <h2 class="h6 mb-1">@status.World</h2>
-                        <NotAvailable Text="Running, but its details couldn't be read from Foundry." />
-                    }
-                    else
-                    {
-                        <p class="text-body-secondary mb-0">No world is running.</p>
-                    }
-
-                    @if (worldsBySystem.TryGetValue(system.Id, out var worlds) && worlds.Count > 0)
-                    {
-                        <h3 class="h6 mt-3">All worlds</h3>
-                        <ul class="list-unstyled mb-0">
-                            @foreach (var w in worlds)
+                        @if (status is { WorldActive: true, Details: { } runningOnly })
+                        {
+                            <WorldCard Details="runningOnly" Running="true" GameSystem="@status.GameSystem" GameSystemVersion="@status.GameSystemVersion"
+                                       ServerAddress="@ServerAddress(system.Hostname, container?.PublishedPort)" />
+                        }
+                        <p class="small mb-0 @(status is { WorldActive: true } ? "mt-3" : "")">
+                            @if (found is null)
                             {
-                                <li class="@(w.ArchivedUtc is null ? "" : "text-body-secondary")">
-                                    @w.Title
-                                    @if (w.Title == system.LaunchWorldTitle) { <span class="badge text-bg-light ms-1">launches on start</span> }
-                                    @if (w.ArchivedUtc is not null) { <span class="small ms-1">(archived)</span> }
-                                </li>
+                                <NotAvailable Text="The server's worlds couldn't be read." />
                             }
-                        </ul>
+                            else
+                            {
+                                <span class="text-body-secondary">No worlds on this server yet.</span>
+                            }
+                        </p>
                     }
-                    else
+                    @foreach (var row in current)
                     {
-                        <p class="small mt-3 mb-0"><NotAvailable Text="Other worlds on this server: not read yet, a later part." /></p>
+                        var running = status is { WorldActive: true } && status.World == row.FoundryId;
+                        var info = found?.FirstOrDefault(f => f.FoundryId == row.FoundryId);
+                        var details = running && status!.Details is { } live
+                            ? live
+                            : new WorldDetails(info?.Title ?? row.Title, info?.Description, info?.NextSession, info?.LastPlayed, info?.BackgroundPath, []);
+                        <div class="world-item">
+                            <WorldCard Details="details" Running="running" LaunchesOnStart="row.Title == system.LaunchWorldTitle"
+                                       GameSystem="@(running ? status!.GameSystem : info?.GameSystem)"
+                                       GameSystemVersion="@(running ? status!.GameSystemVersion : info?.GameSystemVersion)"
+                                       ServerAddress="@ServerAddress(system.Hostname, container?.PublishedPort)" />
+                        </div>
+                    }
+                    @if (gone.Count > 0)
+                    {
+                        <p class="small text-body-secondary mt-3 mb-0">No longer on the server: @string.Join(", ", gone.Select(w => w.Title))</p>
                     }
                 </div>
             }
@@ -272,6 +294,7 @@ else
     private HashSet<string> sharedLicences = [];
     private readonly HashSet<int> expanded = [];
     private readonly Dictionary<int, IReadOnlyList<World>> worldsBySystem = [];
+    private readonly Dictionary<int, IReadOnlyList<FoundWorld>> foundBySystem = [];
     private string? searchText;
     private InstanceSort sort = InstanceSort.Name;
     private bool descending;
@@ -320,6 +343,7 @@ else
         // Live state first: it also brings stored versions up to date before the list is read.
         live = await Live.LoadAsync(stop.Token);
         await LoadListAsync();
+        await ScanWorldsAsync();
         foreach (var id in expanded)
         {
             worldsBySystem[id] = await WorldRepository.GetByInstanceAsync(id);
@@ -339,6 +363,32 @@ else
 
         sharedLicences = result.Items.Where(i => i.LicenceLabel is not null)
             .GroupBy(i => i.LicenceLabel!).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+    }
+
+    /// <summary>
+    /// Reads each listed system's worlds from its server and updates the worlds table. The source caches
+    /// for a minute, so this starts at most one helper per server a minute however often the page refreshes.
+    /// </summary>
+    private async Task ScanWorldsAsync()
+    {
+        foreach (var system in result?.Items ?? [])
+        {
+            if (live.For(system.ServiceName) is null)
+            {
+                foundBySystem.Remove(system.Id);
+                continue;
+            }
+
+            var found = await Scanner.ScanAsync(system.Id, system.ServiceName, stop.Token);
+            if (found is null)
+            {
+                foundBySystem.Remove(system.Id);
+            }
+            else
+            {
+                foundBySystem[system.Id] = found;
+            }
+        }
     }
 
     private async Task SearchChangedAsync()

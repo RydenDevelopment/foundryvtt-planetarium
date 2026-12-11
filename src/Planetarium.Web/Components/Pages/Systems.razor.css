@@ -118,3 +118,9 @@
             display: none;
         }
 }
+
+.world-item + .world-item {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--pl-border);
+}

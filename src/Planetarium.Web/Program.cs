@@ -13,6 +13,7 @@ builder.Services.AddPlanetariumData(builder.Configuration);
 builder.Services.AddPlanetariumDocker(builder.Configuration);
 builder.Services.AddScoped<Planetarium.Web.Services.ThemeService>();
 builder.Services.AddScoped<Planetarium.Web.Services.FoundryOverview>();
+builder.Services.AddScoped<Planetarium.Web.Services.WorldScanner>();
 
 var app = builder.Build();
 
