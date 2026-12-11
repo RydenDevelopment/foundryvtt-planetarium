@@ -16,6 +16,9 @@ All notable changes to FoundryVTT Planetarium. The format follows
   container as a system, edit or archive it, and start, stop or restart it. Each system links to its
   hostname and its local address; the Foundry version is read from the server.
   Search, sort and page the list; expand a row to see the system's worlds.
+- **Reports** under Event log: pick a report and press Generate. Backups per system (count, total and
+  average size, newest backup, pending and failed copies) and Events per system (by severity, latest
+  event, failed alerts). Backups are read through a new database view, `v_backup_overview`.
 - **Course demo data:** Settings can load and remove example data for all tables (six systems, worlds,
   licences, three months of backups, jobs, events and alerts) from `docs/sql/seed.sql`, next to your real
   systems. Temporary, for the database course.

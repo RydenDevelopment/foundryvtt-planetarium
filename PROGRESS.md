@@ -158,11 +158,17 @@ Plan:
      `Demo_data_loads_next_to_real_data_and_removes_only_itself`; 120/120 tests pass on SQLite and MySQL.
      Checked in the UI on SQLite. Remove `Demo/`, the embedded resources and the Settings section after
      the course.
-2. Course SQL (due 2026-12-16), each put to the user first: a GROUP BY report (e.g. backups per system and month), a VIEW (e.g.
-   `v_instance_overview` built from the Systems search), the licence-sharing query, and the course report
-   (security: GRANTs/privileges, SQL injection with the `CASE` sorting as example, referential integrity).
-   The LIKE search, sorting, paging and JOINs are done (`InstanceQueries.Search`).
-3. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
+2. VIEW and GROUP BY report done (2026-12-11). User's choices: view `v_backup_overview`, report
+   "backups per system", shown on the Event log page as a Reports section with a dropdown and a Generate
+   button (so more reports can be added); a second report "events per system" sits in the same dropdown.
+   `BackupOverviewView` migration (hand-written CREATE VIEW, both providers), `IReportRepository`
+   (Sql + Linq), 132/132 tests pass on SQLite and MySQL, checked in the UI with the demo data.
+3. Course SQL still to do (due 2026-12-16), each put to the user first: security (a least-privilege
+   MySQL user with GRANTs, SQL injection with the `CASE` sorting as example, referential integrity), the
+   licence-sharing query (optional), the ER diagram update (`instances.archived_utc`, the view), and the
+   course report (app description, design reasoning). Done: LIKE search, sorting, paging and JOINs
+   (`InstanceQueries.Search`), seed data, view, GROUP BY reports.
+4. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
 
 ## Later (to-do)
