@@ -19,7 +19,8 @@ All notable changes to FoundryVTT Planetarium. The format follows
 - **Players:** connected users and user accounts in the running world, e.g. 0/1 with only a GM account
   and nobody signed in.
 - **World card:** opening a system shows each of its worlds with title, game system, description, next
-  session and last played; the running one also with its picture and users (who is online). The
+  session, last played and picture (the world's, else its game system's, as Foundry does), with a
+  running or paused pill; the running one first, with its users and who is online. The
   Worlds column counts them. Worlds are read from each world.json by a short-lived, read-only helper
   container (no network) and kept in the worlds table; a world that disappears is marked archived. The server's
   buttons (start, stop, edit, archive) sit in a drawer under the system, apart from the world.
