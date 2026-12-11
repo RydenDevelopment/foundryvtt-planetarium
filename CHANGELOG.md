@@ -16,6 +16,9 @@ All notable changes to FoundryVTT Planetarium. The format follows
   container as a system, edit or archive it, and start, stop or restart it. Each system links to its
   hostname and its local address; the Foundry version is read from the server.
   Search, sort and page the list; expand a row to see the system's worlds.
+- **Course demo data:** Settings can load and remove example data for all tables (six systems, worlds,
+  licences, three months of backups, jobs, events and alerts) from `docs/sql/seed.sql`, next to your real
+  systems. Temporary, for the database course.
 - **Players:** connected users and user accounts in the running world, e.g. 0/1 with only a GM account
   and nobody signed in.
 - **World card:** opening a system shows each of its worlds with title, game system, description, next

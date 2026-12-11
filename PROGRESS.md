@@ -149,10 +149,16 @@ Plan:
 - CI pipeline is postponed until after the deadline.
 
 ## Next step
-1. User: review and merge PR #8 (`feature/create-instance`: create servers, archive, worlds and players).
-   PRs #5, #6 and #7 are merged.
-2. Course SQL (due 2026-12-16), each put to the user first: seed data for all 14 tables
-   (`docs/sql/seed.sql`), a GROUP BY report (e.g. backups per system and month), a VIEW (e.g.
+1. `feature/course-sql` (from develop after PR #8 was merged): seed data done (2026-12-11).
+   - Choices by the user: "your campaigns" story with ~6 systems, fixed dates (Sept-Dec 2026), plain
+     INSERTs, and a separate script loaded and removed from the UI (Settings > Course demo data), to be
+     removed after the presentation.
+   - `docs/sql/seed.sql` + `seed-remove.sql` (ids from 1001, `demo/` secrets, `demo.loaded` marker),
+     embedded in Planetarium.Data, run by `Demo/DemoData.cs` in one transaction. Test
+     `Demo_data_loads_next_to_real_data_and_removes_only_itself`; 120/120 tests pass on SQLite and MySQL.
+     Checked in the UI on SQLite. Remove `Demo/`, the embedded resources and the Settings section after
+     the course.
+2. Course SQL (due 2026-12-16), each put to the user first: a GROUP BY report (e.g. backups per system and month), a VIEW (e.g.
    `v_instance_overview` built from the Systems search), the licence-sharing query, and the course report
    (security: GRANTs/privileges, SQL injection with the `CASE` sorting as example, referential integrity).
    The LIKE search, sorting, paging and JOINs are done (`InstanceQueries.Search`).
