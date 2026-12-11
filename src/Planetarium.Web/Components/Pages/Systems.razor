@@ -18,6 +18,7 @@
         <input class="form-control" type="search" placeholder="Search name or hostname" aria-label="Search systems"
                @bind="searchText" @bind:event="oninput" @bind:after="SearchChangedAsync" />
         <button class="btn btn-outline-secondary" @onclick="RefreshAsync" title="Refreshes every 15 seconds">Refresh</button>
+        <a class="btn btn-primary" href="systems/new">New system</a>
     </div>
 </div>
 
@@ -59,7 +60,7 @@ else
                 @if (result.Items.Count == 0)
                 {
                     <tr><td colspan="8" class="text-body-secondary">
-                        @(string.IsNullOrWhiteSpace(searchText) ? "No systems registered yet. Register one of the Foundry containers found below." : "No systems match your search.")
+                        @(string.IsNullOrWhiteSpace(searchText) ? "No systems yet. Create one with New system, or register a Foundry server found below." : "No systems match your search.")
                     </td></tr>
                 }
                 @foreach (var system in result.Items)
