@@ -149,7 +149,8 @@ Plan:
 - CI pipeline is postponed until after the deadline.
 
 ## Next step
-1. User: review and merge PR #5 (data model), then PR #6 (running instances).
+1. User: review and merge PR #8 (`feature/create-instance`: create servers, archive, worlds and players).
+   PRs #5, #6 and #7 are merged.
 2. Course SQL (due 2026-12-16), each put to the user first: seed data for all 14 tables
    (`docs/sql/seed.sql`), a GROUP BY report (e.g. backups per system and month), a VIEW (e.g.
    `v_instance_overview` built from the Systems search), the licence-sharing query, and the course report
