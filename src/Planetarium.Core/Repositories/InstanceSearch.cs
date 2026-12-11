@@ -13,12 +13,14 @@ public enum InstanceSort
 
 /// <summary>A search of the instance list: text to find, sort order and page.</summary>
 /// <param name="Text">Matched (LIKE, anywhere) against name, service name and hostname. Empty = all.</param>
+/// <param name="Archived">False: systems in use. True: archived systems.</param>
 public sealed record InstanceSearch(
     string? Text = null,
     InstanceSort Sort = InstanceSort.Name,
     bool Descending = false,
     int Page = 1,
-    int PageSize = Paging.DefaultPageSize)
+    int PageSize = Paging.DefaultPageSize,
+    bool Archived = false)
 {
     /// <summary>The LIKE pattern for <see cref="Text"/>, or null for no filter. '!' escapes the wildcards % and _.</summary>
     public string? LikePattern => string.IsNullOrWhiteSpace(Text)
@@ -36,4 +38,5 @@ public sealed record InstanceOverview(
     string? LicenceLabel,
     string? LaunchWorldTitle,
     int WorldCount,
-    DateTime CreatedUtc);
+    DateTime CreatedUtc,
+    DateTime? ArchivedUtc);

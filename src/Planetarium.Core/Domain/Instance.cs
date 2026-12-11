@@ -30,6 +30,9 @@ public class Instance
 
     public DateTime CreatedUtc { get; set; }
 
+    /// <summary>When the system was archived (its server stopped, kept for later). Null = in use.</summary>
+    public DateTime? ArchivedUtc { get; set; }
+
     public Licence? Licence { get; set; }
 
     public World? LaunchWorld { get; set; }

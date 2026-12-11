@@ -383,6 +383,10 @@ namespace Planetarium.Data.Migrations.MySql
                         .HasColumnType("varchar(100)")
                         .HasColumnName("admin_key_secret");
 
+                    b.Property<DateTime?>("ArchivedUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("archived_utc");
+
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("created_utc");

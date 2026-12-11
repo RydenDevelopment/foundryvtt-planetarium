@@ -381,6 +381,10 @@ namespace Planetarium.Data.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("admin_key_secret");
 
+                    b.Property<DateTime?>("ArchivedUtc")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("archived_utc");
+
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("TEXT")
                         .HasColumnName("created_utc");

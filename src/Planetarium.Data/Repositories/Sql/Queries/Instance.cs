@@ -11,7 +11,7 @@ public sealed class InstanceQueries : ITableQueries
     // SET @Id = 1;
     public static string GetById => """
         SELECT id, name, service_name, hostname, foundry_version, mode,
-               licence_id, admin_key_secret, launch_world_id, created_utc
+               licence_id, admin_key_secret, launch_world_id, created_utc, archived_utc
         FROM instances
         WHERE id = @Id;
         """;
@@ -21,7 +21,7 @@ public sealed class InstanceQueries : ITableQueries
     // SET @Take = 50;
     public static string GetPage => """
         SELECT id, name, service_name, hostname, foundry_version, mode,
-               licence_id, admin_key_secret, launch_world_id, created_utc
+               licence_id, admin_key_secret, launch_world_id, created_utc, archived_utc
         FROM instances
         ORDER BY name, id
         LIMIT @Take OFFSET @Skip;
@@ -58,6 +58,7 @@ public sealed class InstanceQueries : ITableQueries
     // SET @LicenceId = 1;
     // SET @AdminKeySecret = NULL;
     // SET @LaunchWorldId = 1;
+    // SET @ArchivedUtc = NULL;
     public static string Update => """
         UPDATE instances
         SET name = @Name,
@@ -67,7 +68,8 @@ public sealed class InstanceQueries : ITableQueries
             mode = @Mode,
             licence_id = @LicenceId,
             admin_key_secret = @AdminKeySecret,
-            launch_world_id = @LaunchWorldId
+            launch_world_id = @LaunchWorldId,
+            archived_utc = @ArchivedUtc
         WHERE id = @Id;
         """;
 
@@ -83,7 +85,7 @@ public sealed class InstanceQueries : ITableQueries
     // SET @ServiceName = 'frostmaiden';
     public static string GetByServiceName => """
         SELECT id, name, service_name, hostname, foundry_version, mode,
-               licence_id, admin_key_secret, launch_world_id, created_utc
+               licence_id, admin_key_secret, launch_world_id, created_utc, archived_utc
         FROM instances
         WHERE service_name = @ServiceName;
         """;
@@ -104,13 +106,15 @@ public sealed class InstanceQueries : ITableQueries
     //   for SQL injection. So @Sort is a plain value and CASE picks the column; only the CASE that
     //   matches @Sort and @Descending gives values, the others are NULL for every row and don't
     //   affect the order. name, id at the end keep the order stable between pages.
+    // - @Archived = 0 lists systems in use, 1 the archived ones.
     // SET @Pattern = '%frost%';
+    // SET @Archived = 0;
     // SET @Sort = 'Name';
     // SET @Descending = 0;
     // SET @Skip = 0;
     // SET @Take = 50;
     public static string Search => """
-        SELECT i.id, i.name, i.service_name, i.hostname, i.foundry_version, i.created_utc,
+        SELECT i.id, i.name, i.service_name, i.hostname, i.foundry_version, i.created_utc, i.archived_utc,
                l.label AS licence_label,
                lw.title AS launch_world_title,
                COUNT(w.id) AS world_count
@@ -118,11 +122,12 @@ public sealed class InstanceQueries : ITableQueries
         LEFT JOIN licences l ON l.id = i.licence_id
         LEFT JOIN worlds lw ON lw.id = i.launch_world_id
         LEFT JOIN worlds w ON w.instance_id = i.id AND w.archived_utc IS NULL
-        WHERE @Pattern IS NULL
-           OR i.name LIKE @Pattern ESCAPE '!'
-           OR i.service_name LIKE @Pattern ESCAPE '!'
-           OR i.hostname LIKE @Pattern ESCAPE '!'
-        GROUP BY i.id, i.name, i.service_name, i.hostname, i.foundry_version, i.created_utc,
+        WHERE (CASE WHEN i.archived_utc IS NULL THEN 0 ELSE 1 END) = @Archived
+          AND (@Pattern IS NULL
+               OR i.name LIKE @Pattern ESCAPE '!'
+               OR i.service_name LIKE @Pattern ESCAPE '!'
+               OR i.hostname LIKE @Pattern ESCAPE '!')
+        GROUP BY i.id, i.name, i.service_name, i.hostname, i.foundry_version, i.created_utc, i.archived_utc,
                  l.label, lw.title
         ORDER BY
             CASE WHEN @Sort = 'Name' AND @Descending = 0 THEN i.name END ASC,
@@ -143,12 +148,14 @@ public sealed class InstanceQueries : ITableQueries
 
     // How many instances match the search (for the page count). No joins needed.
     // SET @Pattern = '%frost%';
+    // SET @Archived = 0;
     public static string SearchCount => """
         SELECT COUNT(*)
         FROM instances i
-        WHERE @Pattern IS NULL
-           OR i.name LIKE @Pattern ESCAPE '!'
-           OR i.service_name LIKE @Pattern ESCAPE '!'
-           OR i.hostname LIKE @Pattern ESCAPE '!';
+        WHERE (CASE WHEN i.archived_utc IS NULL THEN 0 ELSE 1 END) = @Archived
+          AND (@Pattern IS NULL
+               OR i.name LIKE @Pattern ESCAPE '!'
+               OR i.service_name LIKE @Pattern ESCAPE '!'
+               OR i.hostname LIKE @Pattern ESCAPE '!');
         """;
 }

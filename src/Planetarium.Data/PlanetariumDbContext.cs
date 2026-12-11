@@ -89,6 +89,7 @@ public abstract class PlanetariumDbContext(DbContextOptions options) : DbContext
             e.Property(i => i.AdminKeySecret).HasColumnName("admin_key_secret").HasMaxLength(100);
             e.Property(i => i.LaunchWorldId).HasColumnName("launch_world_id");
             e.Property(i => i.CreatedUtc).HasColumnName("created_utc");
+            e.Property(i => i.ArchivedUtc).HasColumnName("archived_utc");
             e.HasIndex(i => i.ServiceName).IsUnique().HasDatabaseName("ux_instances_service_name");
             e.HasIndex(i => i.AdminKeySecret).IsUnique().HasDatabaseName("ux_instances_admin_key_secret");
 

@@ -304,3 +304,11 @@ COMMIT;
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261210153252_DataModelV1', '10.0.15');
 
+BEGIN TRANSACTION;
+ALTER TABLE "instances" ADD "archived_utc" TEXT NULL;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261211142940_InstanceArchive', '10.0.15');
+
+COMMIT;
+
