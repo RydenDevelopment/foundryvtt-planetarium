@@ -111,7 +111,10 @@ Each system links to its hostname (if set) and to its local address: the address
 Planetarium on, with the port the container publishes for Foundry (for example `ports: ["30000:30000"]`).
 
 Planetarium only reads `FOUNDRY_HOSTNAME` and `FOUNDRY_WORLD` from a container's settings, never its
-passwords. Removing a system from Planetarium leaves the container and its data alone.
+passwords. Archiving a system stops its server and moves it to the Archived list, keeping its data, so
+it can be restored. **Delete permanently** (in the Archived list) removes the container and its data
+volume, and only works for servers Planetarium created; others are marked "Not managed by Planetarium"
+and are left alone.
 
 ### Creating Foundry servers (preview)
 
@@ -135,6 +138,14 @@ docker compose -f compose.yaml -f testing/planetarium.yaml --env-file testing/.e
 | `Foundry__FirstPort` | First port tried for a new server (default 30000) |
 
 Without a saved login, paste a timed download URL from foundryvtt.com in the form instead.
+
+### Course demo data (temporary)
+
+For the database course presentation, **Settings > Course demo data** loads example data into every
+table: six systems with worlds, licences, three months of backups, jobs, events and alerts
+(`docs/sql/seed.sql`). It sits next to your real systems and **Remove demo data** deletes only the
+demo rows (`docs/sql/seed-remove.sql`). Demo systems have no Foundry server, so they show as
+"No container". Load it to try the Event log and its reports. This section is removed after the course.
 
 ### What gets installed
 

@@ -73,6 +73,8 @@ the rest.
 - A random admin password is generated for every server.
 
 ### Stay informed
+- An event log of what happened and when, with reports such as backups per system (count, size,
+  newest backup, copies still pending or failed) and events per system by severity.
 - Notifications on failures through Discord, ntfy or email.
 - Export your Planetarium configuration.
 
