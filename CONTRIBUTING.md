@@ -44,7 +44,8 @@ the defaults in `.env.example`. Connect any MySQL client to `127.0.0.1:3306` to 
 |---|---|---|
 | `MYSQL_ROOT_PASSWORD` | `change-me-root` | MySQL root password |
 | `MYSQL_DATABASE` | `planetarium` | Database name |
-| `MYSQL_USER` / `MYSQL_PASSWORD` | `planetarium` / `planetarium-dev` | Database user for Planetarium |
+| `MYSQL_USER` / `MYSQL_PASSWORD` | `planetarium_migrator` / `planetarium-dev` | Owns the database; applies the migrations |
+| `MYSQL_APP_PASSWORD` | `planetarium-app-dev` | Password of `planetarium_app`, the user the app runs as (rows only, no schema changes) |
 | `MYSQL_PORT` | `3306` | Port on `127.0.0.1`. Use `3307` if another MySQL runs, and change the connection string to match. |
 | `STORAGE_PROVIDER`, `STORAGE_QUERYMODE` | `MySql`, `Sql` | For the `app` profile container |
 

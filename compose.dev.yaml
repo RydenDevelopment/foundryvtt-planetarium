@@ -12,8 +12,11 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-planetarium}
-      MYSQL_USER: ${MYSQL_USER:-planetarium}
+      MYSQL_USER: ${MYSQL_USER:-planetarium_migrator}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    configs:
+      - source: mysql-app-user
+        target: /docker-entrypoint-initdb.d/10-app-user.sql
     ports:
       - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     volumes:
@@ -33,11 +36,19 @@ services:
     environment:
       Storage__Provider: ${STORAGE_PROVIDER:-MySql}
       Storage__QueryMode: ${STORAGE_QUERYMODE:-Sql}
-      ConnectionStrings__MySql: server=mysql;port=3306;database=${MYSQL_DATABASE:-planetarium};user=${MYSQL_USER:-planetarium};password=${MYSQL_PASSWORD}
+      ConnectionStrings__MySql: server=mysql;port=3306;database=${MYSQL_DATABASE:-planetarium};user=planetarium_app;password=${MYSQL_APP_PASSWORD}
+      ConnectionStrings__MySqlMigrations: server=mysql;port=3306;database=${MYSQL_DATABASE:-planetarium};user=${MYSQL_USER:-planetarium_migrator};password=${MYSQL_PASSWORD}
     ports:
       - "127.0.0.1:31000:8080"
     volumes:
       - planetarium-data:/app/data
+
+# Same as deploy/compose.yaml: the app user may only read and write rows (first start only).
+configs:
+  mysql-app-user:
+    content: |
+      CREATE USER 'planetarium_app'@'%' IDENTIFIED BY '${MYSQL_APP_PASSWORD}';
+      GRANT SELECT, INSERT, UPDATE, DELETE ON ${MYSQL_DATABASE:-planetarium}.* TO 'planetarium_app'@'%';
 
 volumes:
   mysql-data:

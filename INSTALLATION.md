@@ -64,6 +64,8 @@ To change a default, create a file called `.env` next to `compose.yaml`
 | `PLANETARIUM_PORT` | `127.0.0.1:31000` | Where the web interface is available. The default only allows this computer. |
 | `PLANETARIUM_TAG` | `latest` | Planetarium version to run, e.g. `0.1.0` |
 | `TZ` | `UTC` | Time zone, e.g. `Europe/Stockholm` |
+| `MYSQL_APP_PASSWORD` | `planetarium-app` | Password of `planetarium_app`, the database user Planetarium runs as. Set it before the first start (see [Database users](#database-users)). No quotes. |
+| `MYSQL_PASSWORD` | `planetarium` | Password of `planetarium_migrator`, the database user that updates the tables. Set it before the first start. No quotes. |
 
 Example `.env`:
 
@@ -147,6 +149,41 @@ table: six systems with worlds, licences, three months of backups, jobs, events 
 demo rows (`docs/sql/seed-remove.sql`). Demo systems have no Foundry server, so they show as
 "No container". Load it to try the Event log and its reports. This section is removed after the course.
 
+### Database users
+
+Planetarium uses two MySQL users, so the web interface can never change or drop tables:
+
+| User | May | Used for |
+|---|---|---|
+| `planetarium_app` | read, add, change and delete rows | everything Planetarium does |
+| `planetarium_migrator` | everything in the `planetarium` database | updating the tables when Planetarium starts after an update |
+
+Both are created on the first start. The database is only reachable from Planetarium, but you can
+still pick your own passwords: set `MYSQL_APP_PASSWORD` and `MYSQL_PASSWORD` in `.env` **before** the
+first start. Changing them later in `.env` doesn't change them in MySQL.
+
+**Upgrading from 0.1.0**, which had one user called `planetarium`. Do this *before* you download the
+new `compose.yaml`, because MySQL's root password is only in the log of the container you have now:
+
+1. Find the root password: `docker compose logs mysql | grep "GENERATED ROOT PASSWORD"`
+2. Open MySQL as root: `docker compose exec mysql mysql -uroot -p` and paste the password.
+3. Rename the old user and add the app user (use your `MYSQL_APP_PASSWORD` if you set one):
+   ```sql
+   RENAME USER 'planetarium'@'%' TO 'planetarium_migrator'@'%';
+   CREATE USER 'planetarium_app'@'%' IDENTIFIED BY 'planetarium-app';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON planetarium.* TO 'planetarium_app'@'%';
+   ```
+4. Download the new `compose.yaml` and run `docker compose pull && docker compose up -d`.
+
+If you can't find the root password, keep the single user for now by adding this to `.env` (use your
+`MYSQL_PASSWORD` in both places if you set one):
+
+```
+MYSQL_APP_USER=planetarium
+MYSQL_MIGRATOR_USER=planetarium
+MYSQL_APP_PASSWORD=planetarium
+```
+
 ### What gets installed
 
 | Container | Purpose |
@@ -172,3 +209,4 @@ Data is kept in Docker volumes: Planetarium's own, and one per Foundry server.
 | `port is already allocated` | Something else is using port 31000. Set another port, e.g. `PLANETARIUM_PORT=127.0.0.1:31001`. |
 | `manifest unknown` when pulling | The version in `PLANETARIUM_TAG` doesn't exist. Use one from the [releases](https://github.com/RydenDevelopment/foundryvtt-planetarium/releases), or remove the setting to get the latest. |
 | Changed settings have no effect | Run `docker compose up -d` after editing `.env`. |
+| Logs say **Access denied for user 'planetarium_app'** after an update | The database is from 0.1.0 and has no `planetarium_app` user yet. See [Database users](#database-users). |
