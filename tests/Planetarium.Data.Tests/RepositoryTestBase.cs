@@ -421,8 +421,31 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Assert.Equal(["percent"], await Find("%"));
         Assert.Equal(["under"], await Find("_"));
         Assert.Equal(["quote"], await Find("'"));
+        // SQL injection attempts are only text to search for: nothing matches, nothing runs.
         Assert.Empty(await Find("'; DROP TABLE instances; --"));
+        Assert.Empty(await Find("' OR '1'='1"));
+        Assert.Empty(await Find("%' OR 1=1 --"));
         Assert.Equal(4, (await Instances.SearchAsync(new InstanceSearch())).TotalCount); // table still there
+    }
+
+    [SkippableFact]
+    public async Task Injection_attempts_are_stored_and_found_as_plain_text()
+    {
+        const string attack = "Robert'); DROP TABLE instances; --";
+        var added = await Instances.AddAsync(NewInstance("bobby", attack));
+        await Instances.AddAsync(NewInstance("other", "Other"));
+
+        var loaded = await Instances.GetByIdAsync(added.Id);
+        Assert.Equal(attack, loaded!.Name);
+
+        loaded.Name = "x' WHERE 1=1; UPDATE instances SET name = 'hacked";
+        Assert.True(await Instances.UpdateAsync(loaded));
+
+        var all = await Instances.SearchAsync(new InstanceSearch());
+        Assert.Equal(2, all.TotalCount);
+        Assert.Equal(["Other", "x' WHERE 1=1; UPDATE instances SET name = 'hacked"],
+            all.Items.Select(i => i.Name).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(["bobby"], (await Instances.SearchAsync(new InstanceSearch("1=1; UPDATE"))).Items.Select(i => i.ServiceName));
     }
 
     [SkippableFact]
