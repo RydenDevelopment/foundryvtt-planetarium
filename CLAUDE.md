@@ -62,6 +62,8 @@ A course requires MySQL and hand-written SQL. After the course: drop `QueryMode.
 ## Commands
 - Build: `dotnet build`  Test: `dotnet test` (SQLite only; MySQL tests are skipped)
 - MySQL tests too: set `PLANETARIUM_TEST_MYSQL=server=localhost;port=3306;user=root;password=<MYSQL_ROOT_PASSWORD>` first.
-  Each test creates and drops its own `planetarium_test_*` database.
+  Each test creates and drops its own `planetarium_test_*` database (`MySqlPrivilegeTests` also a `pt_app_*` user).
+- MySQL users: the app runs as `planetarium_app` (rows only); migrations use `ConnectionStrings:MySqlMigrations`
+  (`planetarium_migrator`). Anything the app does at runtime must work with SELECT/INSERT/UPDATE/DELETE only.
 - MySQL for dev: copy `.env.example` to `.env`, then `docker compose -f compose.dev.yaml up -d`
 - Run: `dotnet run --project src/Planetarium.Web` (http://localhost:5119). Without MySQL: set `Storage__Provider=Sqlite`.

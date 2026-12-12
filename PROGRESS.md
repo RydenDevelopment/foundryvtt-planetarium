@@ -166,11 +166,22 @@ Plan:
    Event log also lists the events (newest first, paged, `EventQueries.Latest`, `IEventRepository`).
    Test stack cleared on the user's request (Foundry servers, their volumes and the database deleted)
    and restarted with this branch's image; the user loads the demo data from Settings.
-3. Course SQL still to do (due 2026-12-16), each put to the user first: security (a least-privilege
-   MySQL user with GRANTs, SQL injection with the `CASE` sorting as example, referential integrity), the
-   licence-sharing query (optional), the ER diagram update (`instances.archived_utc`, the view), and the
-   course report (app description, design reasoning). Done: LIKE search, sorting, paging and JOINs
-   (`InstanceQueries.Search`), seed data, view, GROUP BY reports.
+3. `feature/course-security` (from develop after PR #9 was merged): security done (2026-12-12).
+   - User's choices: two MySQL users (`planetarium_app` rows only, `planetarium_migrator` owns the
+     database and runs the migrations), no report user, injection shown with a write-up plus tests, the
+     write-up in REFLECTION.md (marked as Claude's draft for the user to rewrite).
+   - `ConnectionStrings:MySqlMigrations` (optional), users created by an inline MySQL init script in
+     `deploy/compose.yaml` and `compose.dev.yaml`, `docs/sql/security.sql`, `MySqlPrivilegeTests`,
+     more injection tests. 123/123 Data tests on MySQL 8.4. Fresh install and the documented 0.1.0
+     upgrade (rename `planetarium` to `planetarium_migrator`, add `planetarium_app`) both tested on a
+     throwaway stack.
+   - The user's test stack (`planetarium_mysql-data`) still has the single `planetarium` user: before
+     running this branch's compose file there, do the upgrade step in INSTALLATION.md (root password
+     from `docker compose logs mysql`, before the mysql container is recreated) or use the
+     `MYSQL_APP_USER`/`MYSQL_MIGRATOR_USER` fallback.
+   - Still to do for the course: the course report (app description, design reasoning, where each
+     criterion is met), the user's REFLECTION.md, the demo script and a run-through. Optional: the
+     licence-sharing query.
 4. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
 

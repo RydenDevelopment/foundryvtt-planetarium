@@ -637,6 +637,8 @@ One row per backup, with:
   `EventQueries.EventsPerSystem` (with a derived table).
 - Event list with `LIMIT`/`OFFSET`: `EventQueries.Latest`.
 
-### Still to do
-Security: a least-privilege MySQL user (GRANTs), SQL injection and referential integrity, written up for
-the course report.
+### Security (2026-12-12)
+Two MySQL users, chosen by the user: `planetarium_app` (`SELECT, INSERT, UPDATE, DELETE`) for the app
+and `planetarium_migrator` (owns the database) for the migrations; no separate report user. Script:
+[docs/sql/security.sql](sql/security.sql). The write-up (SQL injection, least privilege, the `ON DELETE`
+rules above) is in [REFLECTION.md](../REFLECTION.md#security-course-criterion-13).
