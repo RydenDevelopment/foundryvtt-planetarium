@@ -26,13 +26,13 @@ else if (loaded)
 
         <div class="mb-3">
             <label class="form-label" for="name">Name</label>
-            <InputText id="name" class="form-control" @bind-Value="form.Name" placeholder="Rime of the Frostmaiden" />
+            <InputText id="name" class="form-control" @bind-Value="form.Name" placeholder="My campaign" />
             <ValidationMessage For="() => form.Name" />
         </div>
 
         <div class="mb-3">
             <label class="form-label" for="hostname">Hostname <span class="text-body-secondary">(optional)</span></label>
-            <InputText id="hostname" class="form-control" @bind-Value="form.Hostname" placeholder="frostmaiden.example.com" />
+            <InputText id="hostname" class="form-control" @bind-Value="form.Hostname" placeholder="campaign.example.com" />
             <div class="form-text">The public address players use. Without one, the server is linked through its local port.</div>
             <ValidationMessage For="() => form.Hostname" />
         </div>
@@ -231,7 +231,7 @@ else if (loaded)
         public string Name { get; set; } = "";
 
         [StringLength(253)]
-        [RegularExpression(@"^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$", ErrorMessage = "A hostname such as frostmaiden.example.com, without https://.")]
+        [RegularExpression(@"^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$", ErrorMessage = "A hostname such as campaign.example.com, without https://.")]
         public string? Hostname { get; set; }
 
         public int? LicenceId { get; set; }

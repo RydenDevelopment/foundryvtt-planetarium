@@ -35,7 +35,7 @@ else
 
         <div class="mb-3">
             <label class="form-label" for="name">Name</label>
-            <InputText id="name" class="form-control" @bind-Value="form.Name" placeholder="Rime of the Frostmaiden" disabled="@creating" />
+            <InputText id="name" class="form-control" @bind-Value="form.Name" placeholder="My campaign" disabled="@creating" />
             <ValidationMessage For="() => form.Name" />
         </div>
 
@@ -55,7 +55,7 @@ else
 
         <div class="mb-3">
             <label class="form-label" for="hostname">Hostname <span class="text-body-secondary">(optional)</span></label>
-            <InputText id="hostname" class="form-control" @bind-Value="form.Hostname" placeholder="frostmaiden.example.com" disabled="@creating" />
+            <InputText id="hostname" class="form-control" @bind-Value="form.Hostname" placeholder="campaign.example.com" disabled="@creating" />
             <div class="form-text">The public address players will use through the Cloudflare tunnel. Without one, the server is reached on its local port.</div>
             <ValidationMessage For="() => form.Hostname" />
         </div>
@@ -180,7 +180,7 @@ else
         public string Version { get; set; } = "";
 
         [StringLength(253)]
-        [RegularExpression(@"^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$", ErrorMessage = "A hostname such as frostmaiden.example.com, without https://.")]
+        [RegularExpression(@"^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$", ErrorMessage = "A hostname such as campaign.example.com, without https://.")]
         public string? Hostname { get; set; }
 
         [Url(ErrorMessage = "Paste the whole download link, starting with https://.")]
