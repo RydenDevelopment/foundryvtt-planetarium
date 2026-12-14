@@ -60,6 +60,7 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Demo = services.GetRequiredService<Planetarium.Data.Demo.DemoData>();
         Reports = services.GetRequiredService<IReportRepository>();
         Events = services.GetRequiredService<IEventRepository>();
+        Vault = services.GetRequiredService<IVaultRepository>();
     }
 
     protected IInstanceRepository Instances { get; }
@@ -77,6 +78,8 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     protected IReportRepository Reports { get; }
 
     protected IEventRepository Events { get; }
+
+    protected IVaultRepository Vault { get; }
 
     // Migrate also creates the MySQL test database.
     public async Task InitializeAsync() => await services.MigratePlanetariumDatabaseAsync();
@@ -582,6 +585,51 @@ public abstract class RepositoryTestBase : IAsyncLifetime
             "BackupFailed", "Backup of Kingmaker failed: not enough free space on the NAS.", 1004, "Kingmaker"), first.Items[2]);
         Assert.Null(first.Items[0].SystemName); // about Planetarium itself
         Assert.Equal([1002, 1001], last.Items.Select(e => e.Id));
+    }
+
+    [SkippableFact]
+    public async Task Vault_lists_licences_with_the_systems_that_use_them()
+    {
+        Assert.Equal(0, (await Vault.GetLicencesAsync(1, 10)).TotalCount);
+        await Demo.LoadAsync();
+
+        var all = await Vault.GetLicencesAsync(1, 10);
+        var second = await Vault.GetLicencesAsync(2, 1);
+
+        Assert.Equal(["Main licence", "Spare licence"], all.Items.Select(l => l.Label));
+        var main = all.Items[0];
+        Assert.Equal(("demo/licence/main", new DateTime(2026, 9, 1, 10, 0, 0, DateTimeKind.Utc)), (main.KeySecret, main.KeyUpdatedUtc));
+        Assert.Equal(["Curse of Strahd", "Rime of the Frostmaiden"], main.Systems.Select(s => s.Name));
+        Assert.True(main.IsShared);
+
+        // Page 2 of 1 per page: only the spare licence, with only its own systems.
+        Assert.Equal((2, 2), (second.TotalCount, second.PageCount));
+        Assert.Equal("Spare licence", Assert.Single(second.Items).Label);
+        Assert.Equal(["One-shots", "Waterdeep: Dragon Heist"], second.Items[0].Systems.Select(s => s.Name));
+    }
+
+    [SkippableFact]
+    public async Task Vault_lists_secrets_with_what_uses_them()
+    {
+        await Demo.LoadAsync();
+        await Secrets.AddAsync(new Secret { Name = "demo/unused", ValueEncrypted = "x" });
+
+        var page = await Vault.GetSecretsAsync(1, 50);
+
+        Assert.Equal(8, page.TotalCount);
+        Assert.Equal(
+            new (string, SecretUse?, string?)[]
+            {
+                ("demo/admin/frostmaiden", SecretUse.AdminKey, "Rime of the Frostmaiden"),
+                ("demo/admin/strahd", SecretUse.AdminKey, "Curse of Strahd"),
+                ("demo/licence/main", SecretUse.LicenceKey, "Main licence"),
+                ("demo/licence/spare", SecretUse.LicenceKey, "Spare licence"),
+                ("demo/notify/discord", SecretUse.NotificationTarget, "Discord #gm-alerts"),
+                ("demo/notify/ntfy", SecretUse.NotificationTarget, "Phone (ntfy)"),
+                ("demo/rclone/backblaze", SecretUse.DestinationCredentials, "Backblaze B2"),
+                ("demo/unused", null, null),
+            },
+            page.Items.Select(s => (s.Name, s.Use, s.UsedBy)));
     }
 }
 
