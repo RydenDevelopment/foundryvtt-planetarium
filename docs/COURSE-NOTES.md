@@ -122,6 +122,10 @@ These operations run several statements in one transaction:
 - Deleting a licence (Vault): `VaultQueries.LicenceKeySecret` to find its key, `LicenceQueries.Delete`,
   then `SecretQueries.Delete`. While a system uses the licence, the DELETE is refused by the
   `ON DELETE RESTRICT` foreign key and nothing is deleted.
+- Renaming a key (Vault): `VaultQueries.CopyKey` inserts the row under the new name (`INSERT ... SELECT`),
+  the four `Move...References` UPDATEs point instances, licences, backup destinations and notification
+  targets at it, then `SecretQueries.Delete` removes the old row. The name is the primary key, so this
+  replaces an `ON UPDATE CASCADE` without changing the schema; a taken name fails on the first INSERT.
 - Creating a system with new keys (New system): the new admin key's secret, the new licence's secret and
   the licence, then the instance pointing at them (`SqlInstanceRepository.AddWithKeysAsync`). A failed
   INSERT (a taken name) keeps none of them.

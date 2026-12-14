@@ -18,8 +18,9 @@ All notable changes to FoundryVTT Planetarium. The format follows
   Search, sort and page the list; expand a row to see the system's worlds.
 - **Vault:** your licences with the systems that use them (a Shared badge when more than one does),
   and every key Planetarium keeps with what it is for. Values are never shown.
-  Add, rename and delete licences (with their key), add keys, replace a key's value and delete unused
-  keys, and save the foundryvtt.com login new servers download Foundry with.
+  Add, rename and delete licences (with their key); add, rename and delete keys. A value is set once:
+  another value means a new key or licence. Save the foundryvtt.com login new servers download Foundry
+  with; Planetarium logs in to foundryvtt.com to check it before saving.
 - **New system** picks a licence and an admin key. An unused one from the Vault is suggested, else a new
   one. An unused admin key is linked as it is; sharing another system's licence, or copying any admin key
   into a new key for the system, has to be picked on purpose.
