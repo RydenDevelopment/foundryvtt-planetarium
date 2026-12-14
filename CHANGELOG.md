@@ -6,6 +6,12 @@ All notable changes to FoundryVTT Planetarium. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
+Planetarium manages Foundry servers: it finds, starts, stops and creates them, and keeps licences,
+admin keys and the foundryvtt.com login encrypted in the Vault. Upgrading from 0.1.0 needs a one-time
+database step: see Security below.
+
 ### Added
 - A left menu with Overview, Systems, Backups, Vault, Event log and Settings. Pages that aren't built
   yet say what is coming.
@@ -83,5 +89,6 @@ First preview. Planetarium installs and runs, but doesn't manage Foundry servers
 - Web interface with a home page that shows whether Planetarium is connected to its database.
 - Optional settings for port, version and time zone through a `.env` file.
 
-[Unreleased]: https://github.com/RydenDevelopment/foundryvtt-planetarium/compare/v0.1.0...develop
+[Unreleased]: https://github.com/RydenDevelopment/foundryvtt-planetarium/compare/v0.5.0...develop
+[0.5.0]: https://github.com/RydenDevelopment/foundryvtt-planetarium/compare/v0.1.0...v0.5.0
 [0.1.0]: https://github.com/RydenDevelopment/foundryvtt-planetarium/releases/tag/v0.1.0

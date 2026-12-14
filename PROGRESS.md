@@ -211,7 +211,13 @@ Plan:
      taken-name check before any server is made. Not checked: creating a real server with Vault keys
      (needs the user's own login or download link).
    - Admin user name (Foundry 14): left out on the user's choice (see Later).
-6. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
+   - Merged as PR #13. Also: keys and licences are renamed, never given a new value (rename = copy row,
+     move references, delete old, in one transaction); the foundryvtt.com login is checked with the site
+     before saving.
+6. Release 0.5.0 (2026-12-14): `release/0.5.0` from develop after PR #13, changelog dated, PR into
+   `main`. After the user merges it: tag `v0.5.0` on main (publishes the image to ghcr.io through
+   `publish-image.yml`), then merge `main` back into `develop`.
+7. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
 
 ## Later (to-do)
