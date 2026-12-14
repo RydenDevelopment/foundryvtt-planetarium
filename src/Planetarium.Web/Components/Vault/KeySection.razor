@@ -1,4 +1,4 @@
-@* Every secret: the list with what uses each, and add, replace and delete. Values are never shown. *@
+@* Keys: the list with what uses each, and add, rename and delete. Values are never shown or changed. *@
 @using System.ComponentModel.DataAnnotations
 @using Planetarium.Data.Security
 @inject IVaultRepository VaultRepository
@@ -14,8 +14,9 @@
     </div>
     <p class="small text-body-secondary">
         Admin keys for signing in to Foundry servers, and other logins Planetarium keeps encrypted, each
-        marked with what it is for. Licence keys and the foundryvtt.com login are kept above. Values can be
-        replaced, never shown.
+        marked with what it is for. Licence keys and the foundryvtt.com login are kept above. A key's value
+        is never shown and can't be changed: for another value, add a new key. Names can be changed to keep
+        them organised.
     </p>
 
     @if (adding)
@@ -71,18 +72,18 @@
                     @foreach (var secret in secrets.Items)
                     {
                         <tr @key="secret.Name">
-                            @if (replacing == secret.Name)
+                            @if (renaming == secret.Name)
                             {
                                 <td colspan="6">
-                                    <EditForm Model="replaceForm" OnValidSubmit="ReplaceAsync" class="vault-form" FormName="replace-key">
+                                    <EditForm Model="renameForm" OnValidSubmit="RenameAsync" class="vault-form" FormName="rename-key">
                                         <DataAnnotationsValidator />
-                                        <label class="form-label small" for="replace-value">New value for <code>@secret.Name</code></label>
+                                        <label class="form-label small" for="rename-key">New name for <code>@secret.Name</code></label>
                                         <div class="d-flex gap-2">
-                                            <InputText id="replace-value" type="password" class="form-control form-control-sm" @bind-Value="replaceForm.Value" autocomplete="new-password" />
+                                            <InputText id="rename-key" class="form-control form-control-sm" @bind-Value="renameForm.Name" />
                                             <button type="submit" class="btn btn-sm btn-primary" disabled="@busy">Save</button>
-                                            <button type="button" class="btn btn-sm btn-link" disabled="@busy" @onclick="() => replacing = null">Cancel</button>
+                                            <button type="button" class="btn btn-sm btn-link" disabled="@busy" @onclick="() => renaming = null">Cancel</button>
                                         </div>
-                                        <ValidationMessage For="() => replaceForm.Value" />
+                                        <ValidationMessage For="() => renameForm.Name" />
                                     </EditForm>
                                 </td>
                             }
@@ -110,7 +111,7 @@
                                     }
                                     else
                                     {
-                                        <button class="btn btn-sm btn-link" @onclick="() => StartReplace(secret.Name)">Replace</button>
+                                        <button class="btn btn-sm btn-link" @onclick="() => StartRename(secret.Name)">Rename</button>
                                         <button class="btn btn-sm btn-link text-danger" @onclick="() => { deleting = secret.Name; message = null; }">Delete</button>
                                     }
                                 </td>
@@ -135,9 +136,9 @@
 
     private PagedResult<SecretSummary>? secrets;
     private readonly KeyForm addForm = new();
-    private readonly ValueForm replaceForm = new();
+    private readonly NameForm renameForm = new();
     private bool adding;
-    private string? replacing;
+    private string? renaming;
     private string? deleting;
     private bool busy;
     private string? message;
@@ -156,13 +157,19 @@
     private void StartAdd()
     {
         addForm.Name = addForm.Value = "";
-        (adding, replacing, deleting, message) = (true, null, null, null);
+        (adding, renaming, deleting, message) = (true, null, null, null);
     }
 
     private async Task AddAsync()
     {
-        busy = true;
         var name = addForm.Name.Trim();
+        if (IsReserved(name))
+        {
+            (message, failed) = ($"{name} is a name Planetarium keeps for its own keys. Pick another name.", true);
+            return;
+        }
+
+        busy = true;
         try
         {
             await Store.AddAsync(name, addForm.Value);
@@ -172,7 +179,7 @@
         }
         catch (Exception ex)
         {
-            (message, failed) = (VaultErrors.Describe(ex, $"A key called {name} exists already. Pick another name, or replace that key's value.", ""), true);
+            (message, failed) = (VaultErrors.Describe(ex, $"A key called {name} exists already. Pick another name.", ""), true);
         }
         finally
         {
@@ -180,25 +187,39 @@
         }
     }
 
-    private void StartReplace(string name)
+    private void StartRename(string name)
     {
-        replaceForm.Value = "";
-        (replacing, deleting, adding, message) = (name, null, false, null);
+        renameForm.Name = name;
+        (renaming, deleting, adding, message) = (name, null, false, null);
     }
 
-    private async Task ReplaceAsync()
+    private async Task RenameAsync()
     {
+        var name = renaming!;
+        var newName = renameForm.Name.Trim();
+        if (newName == name)
+        {
+            renaming = null;
+            return;
+        }
+
+        if (IsReserved(newName))
+        {
+            (message, failed) = ($"{newName} is a name Planetarium keeps for its own keys. Pick another name.", true);
+            return;
+        }
+
         busy = true;
-        var name = replacing!;
         try
         {
-            var replaced = await Store.ReplaceAsync(name, replaceForm.Value);
-            (message, failed, replacing) = (replaced ? $"{name} replaced." : $"{name} was deleted in the meantime.", !replaced, null);
+            var renamed = await VaultRepository.RenameKeyAsync(name, newName);
+            (message, failed, renaming) = (renamed ? $"{name} renamed to {newName}." : $"{name} was deleted in the meantime.", !renamed, null);
             await LoadAsync(secrets?.Page ?? 1);
+            await OnChanged.InvokeAsync();
         }
         catch (Exception ex)
         {
-            (message, failed) = (VaultErrors.Describe(ex, "", ""), true);
+            (message, failed) = (VaultErrors.Describe(ex, $"A key called {newName} exists already. Pick another name.", ""), true);
         }
         finally
         {
@@ -227,6 +248,11 @@
         }
     }
 
+    // The foundryvtt.com login and licence keys have names Planetarium picks; a key can't take one of those.
+    private static bool IsReserved(string name) =>
+        name is FoundryAccount.UsernameSecret or FoundryAccount.PasswordSecret
+        || name.StartsWith("licence/", StringComparison.OrdinalIgnoreCase);
+
     private static string UseLabel(SecretUse use) => use switch
     {
         SecretUse.AdminKey => "Server admin key",
@@ -244,9 +270,9 @@
         public string Value { get; set; } = "";
     }
 
-    private sealed class ValueForm
+    private sealed class NameForm
     {
-        [Required(ErrorMessage = "Enter the new value.")]
-        public string Value { get; set; } = "";
+        [Required(ErrorMessage = "Enter a name."), StringLength(SecretStore.MaxNameLength)]
+        public string Name { get; set; } = "";
     }
 }

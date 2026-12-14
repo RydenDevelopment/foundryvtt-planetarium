@@ -81,11 +81,7 @@
                                             <InputText id="edit-licence-label" class="form-control form-control-sm" @bind-Value="editForm.Label" />
                                             <ValidationMessage For="() => editForm.Label" />
                                         </div>
-                                        <div class="mb-2">
-                                            <label class="form-label small" for="edit-licence-key">New licence key</label>
-                                            <InputText id="edit-licence-key" type="password" class="form-control form-control-sm" @bind-Value="editForm.Value"
-                                                       autocomplete="new-password" placeholder="Leave empty to keep the saved key" />
-                                        </div>
+                                        <div class="form-text mb-2">Only the name can change. For another licence key, add a new licence.</div>
                                         <div class="d-flex gap-2">
                                             <button type="submit" class="btn btn-sm btn-primary" disabled="@busy">Save</button>
                                             <button type="button" class="btn btn-sm btn-link" disabled="@busy" @onclick="() => editId = null">Cancel</button>
@@ -134,7 +130,7 @@
                                     }
                                     else
                                     {
-                                        <button class="btn btn-sm btn-link" @onclick="() => StartEdit(licence)">Edit</button>
+                                        <button class="btn btn-sm btn-link" @onclick="() => StartEdit(licence)">Rename</button>
                                         <button class="btn btn-sm btn-link text-danger" @onclick="() => { deleteId = licence.Id; message = null; }">Delete</button>
                                     }
                                 </td>
@@ -209,7 +205,6 @@
     private void StartEdit(LicenceSummary licence)
     {
         editForm.Label = licence.Label;
-        editForm.Value = "";
         (editId, deleteId, adding, message) = (licence.Id, null, false, null);
     }
 
@@ -229,13 +224,7 @@
 
             licence.Label = label;
             await Licences.UpdateAsync(licence);
-            if (!string.IsNullOrWhiteSpace(editForm.Value))
-            {
-                // Takes effect on each server the next time Planetarium creates or recreates it.
-                await Store.ReplaceAsync(licence.KeySecret, editForm.Value.Trim());
-            }
-
-            (message, failed, editId) = ($"{label} saved.", false, null);
+            (message, failed, editId) = ($"Renamed to {label}.", false, null);
             await LoadAsync(licences?.Page ?? 1);
             await OnChanged.InvokeAsync();
         }
@@ -283,7 +272,5 @@
     {
         [Required(ErrorMessage = "Enter a name."), StringLength(100)]
         public string Label { get; set; } = "";
-
-        public string Value { get; set; } = "";
     }
 }
