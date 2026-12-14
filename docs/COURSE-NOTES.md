@@ -19,6 +19,8 @@ The SQL itself is in its `Queries` folder, one file per table:
 | `Queries/World.cs` | Queries for the `worlds` table (class `WorldQueries`) |
 | `Queries/Licence.cs` | Queries for the `licences` table (class `LicenceQueries`) |
 | `Queries/Secret.cs` | Queries for the `secrets` table (class `SecretQueries`) |
+| `Queries/Vault.cs` | The Vault page: licences with the systems using them, keys with what uses them (class `VaultQueries`) |
+| `Queries/Backup.cs` | The Backups page: history from the view, schedules, destinations (class `BackupQueries`) |
 | `Queries/ITableQueries.cs` | The six queries every table has: `GetById`, `GetPage`, `Count`, `Insert`, `Update`, `Delete` |
 | `SqlRepository.cs` | Runs a table's six queries for any entity (the shared CRUD) |
 | `SqlInstanceRepository.cs`, `SqlWorldRepository.cs` | Extra queries and transactions for instances and worlds |
@@ -69,6 +71,24 @@ Shown in Planetarium under **Event log > Reports**: pick a report, press Generat
   counts them per event first, so the join doesn't repeat event rows.
 - Both run from C# in the Sql mode (`SqlReportRepository`) and in the Linq mode (`LinqReportRepository`,
   which reads the view as a keyless entity); the tests check that both give the same numbers.
+
+## The Vault and Backups pages (JOINs, M:N, derived tables)
+Read-only lists of the demo data, each a section that add/edit/delete will be added to later.
+
+- **Licences** (`VaultQueries.Licences` + `LicensedSystems`): a page of licences, then the systems that use
+  them. The second query picks the same page of licences again in a derived table
+  (`JOIN (SELECT id FROM licences ORDER BY label, id LIMIT @Take OFFSET @Skip) p`), so it reads only
+  those licences' systems. A licence with two or more systems is shown as Shared.
+- **Keys** (`VaultQueries.Secrets`): every secret with one `LEFT JOIN` per table that keeps a key in it.
+  Those columns are `UNIQUE`, so a secret matches at most one row per table and no row is repeated; `CASE`
+  names the table that matched and `COALESCE` its label. The value is never selected.
+- **History** (`BackupQueries.History`): the view, newest first, with an optional system filter
+  (`WHERE @System IS NULL OR instance_name = @System`).
+- **Schedules** (`BackupQueries.Schedules` + `ScheduleDestinations`): the M:N between schedules and
+  destinations through `backup_schedule_destinations`, paged like the licences.
+- **Destinations** (`BackupQueries.Destinations`): `GROUP BY` with copies, failed copies and stored size.
+  The number of schedules comes from a derived table: joining `backup_schedule_destinations` directly
+  would repeat each copy row once per schedule and multiply every count.
 
 ## Running a query in MySQL Workbench / DBeaver
 Each query is a plain SQL string between `"""` markers, with `@Name` parameters.

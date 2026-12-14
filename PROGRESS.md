@@ -179,10 +179,24 @@ Plan:
      running this branch's compose file there, do the upgrade step in INSTALLATION.md (root password
      from `docker compose logs mysql`, before the mysql container is recreated) or use the
      `MYSQL_APP_USER`/`MYSQL_MIGRATOR_USER` fallback.
-   - Still to do for the course: the course report (app description, design reasoning, where each
-     criterion is met), the user's REFLECTION.md, the demo script and a run-through. Optional: the
-     licence-sharing query.
-4. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
+   - Still to do for the course: the course report (app description, design reasoning), the user's
+     REFLECTION.md, the demo script and a run-through. Done: where each criterion is met
+     (`docs/COURSE-CRITERIA.md`, PR #11).
+4. `feature/vault-backups` (from develop after PR #11 was merged): the Vault and Backups pages show
+   the demo data (2026-12-14). Read-only for now; each list is a section with room for its add/edit/delete
+   actions later.
+   - Vault: licences with the systems using them (Shared badge; this is the licence-sharing query) and
+     every key with what uses it. Secret values are never selected.
+   - Backups: history from `v_backup_overview` (newest first, filter by system name), schedules with their
+     world and destinations (M:N), destinations with copies, failed copies, stored size and schedules.
+   - `IVaultRepository` and `IBackupRepository`, Sql + Linq. Paging of a parent list and its M:N
+     children uses the same page again in a derived table. 147/147 data tests on SQLite and on a
+     throwaway MySQL 8.4; destination totals checked against numbers worked out from seed.sql.
+   - Review stack: compose project `planetarium-review` (deploy/compose.yaml + compose.build.yaml, no
+     .env, fresh volumes) on http://localhost:31000 with the demo data loaded. The user's own stack
+     (`planetarium`) and its volumes are untouched. Remove with
+     `docker compose -p planetarium-review down -v` from `deploy/`.
+5. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
 
 ## Later (to-do)
