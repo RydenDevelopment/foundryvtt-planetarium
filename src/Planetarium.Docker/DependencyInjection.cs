@@ -31,6 +31,12 @@ public static class DependencyInjection
         // by AddPlanetariumData.
         services.Configure<FoundryOptions>(configuration.GetSection(FoundryOptions.SectionName));
         services.AddHttpClient<IFoundryVersions, DockerHubFoundryVersions>(http => http.Timeout = TimeSpan.FromSeconds(10));
+        services.AddHttpClient<IFoundryAccountCheck, FoundryAccountCheck>(http =>
+            {
+                http.Timeout = TimeSpan.FromSeconds(20);
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("Planetarium");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
         services.AddSingleton<IInstanceProvisioner, DockerProvisioner>();
         return services;
     }
