@@ -1,0 +1,276 @@
+@* Foundry licences: the list with the systems using each, and add, edit and delete. *@
+@using System.ComponentModel.DataAnnotations
+@using Planetarium.Data.Security
+@inject IVaultRepository VaultRepository
+@inject IRepository<Licence, int> Licences
+@inject SecretStore Store
+
+<section class="data-section" aria-labelledby="licences-title">
+    <div class="section-header">
+        <h2 class="h5" id="licences-title">Licences</h2>
+        @if (!adding)
+        {
+            <button class="btn btn-sm btn-outline-secondary" @onclick="StartAdd">Add licence</button>
+        }
+    </div>
+    <p class="small text-body-secondary">
+        Foundry licences and the systems they are assigned to. Foundry lets only one server with the same
+        licence run a world at a time.
+    </p>
+
+    @if (adding)
+    {
+        <EditForm Model="addForm" OnValidSubmit="AddAsync" class="vault-form mb-3" FormName="add-licence">
+            <DataAnnotationsValidator />
+            <div class="mb-2">
+                <label class="form-label small" for="licence-label">Name</label>
+                <InputText id="licence-label" class="form-control form-control-sm" @bind-Value="addForm.Label"
+                           placeholder="Main licence" />
+                <ValidationMessage For="() => addForm.Label" />
+            </div>
+            <div class="mb-2">
+                <label class="form-label small" for="licence-key">Licence key</label>
+                <InputText id="licence-key" type="password" class="form-control form-control-sm" @bind-Value="addForm.Value"
+                           autocomplete="new-password" placeholder="From foundryvtt.com, Purchased Licenses" />
+                <ValidationMessage For="() => addForm.Value" />
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary" disabled="@busy">Add licence</button>
+                <button type="button" class="btn btn-sm btn-link" disabled="@busy" @onclick="() => adding = false">Cancel</button>
+            </div>
+        </EditForm>
+    }
+
+    @if (message is not null)
+    {
+        <div class="alert @(failed ? "alert-danger" : "alert-success") py-2 small">@message</div>
+    }
+
+    @if (licences is null)
+    {
+        <p class="text-body-secondary">Loading…</p>
+    }
+    else if (licences.TotalCount == 0)
+    {
+        <p class="text-body-secondary">No licences yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Licence</th>
+                        <th scope="col">Key</th>
+                        <th scope="col">Used by</th>
+                        <th scope="col">Key set</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var licence in licences.Items)
+                    {
+                        <tr @key="licence.Id">
+                            @if (editId == licence.Id)
+                            {
+                                <td colspan="5">
+                                    <EditForm Model="editForm" OnValidSubmit="SaveEditAsync" class="vault-form" FormName="edit-licence">
+                                        <DataAnnotationsValidator />
+                                        <div class="mb-2">
+                                            <label class="form-label small" for="edit-licence-label">Name</label>
+                                            <InputText id="edit-licence-label" class="form-control form-control-sm" @bind-Value="editForm.Label" />
+                                            <ValidationMessage For="() => editForm.Label" />
+                                        </div>
+                                        <div class="form-text mb-2">Only the name can change. For another licence key, add a new licence.</div>
+                                        <div class="d-flex gap-2">
+                                            <button type="submit" class="btn btn-sm btn-primary" disabled="@busy">Save</button>
+                                            <button type="button" class="btn btn-sm btn-link" disabled="@busy" @onclick="() => editId = null">Cancel</button>
+                                        </div>
+                                    </EditForm>
+                                </td>
+                            }
+                            else
+                            {
+                                <td>
+                                    @licence.Label
+                                    @if (licence.IsShared)
+                                    {
+                                        <span class="badge text-bg-warning ms-1" title="Used by more than one system">Shared</span>
+                                    }
+                                </td>
+                                <td><KeyHidden /></td>
+                                <td>
+                                    @if (licence.Systems.Count == 0)
+                                    {
+                                        <span class="text-body-secondary">Not assigned</span>
+                                    }
+                                    else
+                                    {
+                                        @for (var n = 0; n < licence.Systems.Count; n++)
+                                        {
+                                            var system = licence.Systems[n];
+                                            @if (n > 0)
+                                            {
+                                                <span>, </span>
+                                            }
+                                            <span>@system.Name</span>
+                                            @if (system.Archived)
+                                            {
+                                                <span class="badge text-bg-secondary ms-1">archived</span>
+                                            }
+                                        }
+                                    }
+                                </td>
+                                <td class="nowrap">@Format.Date(licence.KeyUpdatedUtc)</td>
+                                <td class="text-end nowrap">
+                                    @if (deleteId == licence.Id)
+                                    {
+                                        <ConfirmInline Message="@($"Delete {licence.Label} and its key?")" Busy="busy"
+                                                       OnConfirm="() => DeleteAsync(licence)" OnCancel="() => deleteId = null" />
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-link" @onclick="() => StartEdit(licence)">Rename</button>
+                                        <button class="btn btn-sm btn-link text-danger" @onclick="() => { deleteId = licence.Id; message = null; }">Delete</button>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (licences is not null)
+    {
+        <Pager Result="licences" Singular="licence" Plural="licences" OnPage="LoadAsync" />
+    }
+</section>
+
+@code {
+    private const int PageSize = 25;
+
+    /// <summary>Called after a licence (and so a key) is added, changed or deleted.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private PagedResult<LicenceSummary>? licences;
+    private readonly AddForm addForm = new();
+    private readonly EditLicenceForm editForm = new();
+    private bool adding;
+    private int? editId;
+    private int? deleteId;
+    private bool busy;
+    private string? message;
+    private bool failed;
+
+    protected override Task OnInitializedAsync() => LoadAsync(1);
+
+    public async Task ReloadAsync()
+    {
+        await LoadAsync(licences?.Page ?? 1);
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync(int page) => licences = await VaultRepository.GetLicencesAsync(page, PageSize);
+
+    private void StartAdd()
+    {
+        addForm.Label = addForm.Value = "";
+        (adding, editId, deleteId, message) = (true, null, null, null);
+    }
+
+    private async Task AddAsync()
+    {
+        busy = true;
+        var label = addForm.Label.Trim();
+        try
+        {
+            var keyName = await Store.LicenceKeyNameAsync(label);
+            await VaultRepository.AddLicenceAsync(new NewLicence(label, Store.Create(keyName, addForm.Value.Trim())));
+            (message, failed, adding) = ($"{label} added.", false, false);
+            await LoadAsync(1);
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            (message, failed) = (VaultErrors.Describe(ex,
+                $"A licence called {label} exists already. Pick another name.", ""), true);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void StartEdit(LicenceSummary licence)
+    {
+        editForm.Label = licence.Label;
+        (editId, deleteId, adding, message) = (licence.Id, null, false, null);
+    }
+
+    private async Task SaveEditAsync()
+    {
+        busy = true;
+        var label = editForm.Label.Trim();
+        try
+        {
+            var licence = await Licences.GetByIdAsync(editId!.Value);
+            if (licence is null)
+            {
+                (message, failed, editId) = ("That licence was deleted in the meantime.", true, null);
+                await LoadAsync(1);
+                return;
+            }
+
+            licence.Label = label;
+            await Licences.UpdateAsync(licence);
+            (message, failed, editId) = ($"Renamed to {label}.", false, null);
+            await LoadAsync(licences?.Page ?? 1);
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            (message, failed) = (VaultErrors.Describe(ex, $"A licence called {label} exists already.", ""), true);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task DeleteAsync(LicenceSummary licence)
+    {
+        busy = true;
+        try
+        {
+            await VaultRepository.DeleteLicenceAsync(licence.Id);
+            (message, failed, deleteId) = ($"{licence.Label} and its key deleted.", false, null);
+            await LoadAsync(1);
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            (message, failed, deleteId) = (VaultErrors.Describe(ex, "",
+                $"{licence.Label} is used by {string.Join(", ", licence.Systems.Select(s => s.Name))}. Give those systems another licence first."), true, null);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private sealed class AddForm
+    {
+        [Required(ErrorMessage = "Enter a name."), StringLength(100)]
+        public string Label { get; set; } = "";
+
+        [Required(ErrorMessage = "Enter the licence key.")]
+        public string Value { get; set; } = "";
+    }
+
+    private sealed class EditLicenceForm
+    {
+        [Required(ErrorMessage = "Enter a name."), StringLength(100)]
+        public string Label { get; set; } = "";
+    }
+}

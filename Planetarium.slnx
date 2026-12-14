@@ -2,9 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/Planetarium.Core/Planetarium.Core.csproj" />
     <Project Path="src/Planetarium.Data/Planetarium.Data.csproj" />
+    <Project Path="src/Planetarium.Docker/Planetarium.Docker.csproj" />
     <Project Path="src/Planetarium.Web/Planetarium.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Planetarium.Data.Tests/Planetarium.Data.Tests.csproj" />
+    <Project Path="tests/Planetarium.Docker.Tests/Planetarium.Docker.Tests.csproj" />
   </Folder>
 </Solution>

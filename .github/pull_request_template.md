@@ -14,7 +14,7 @@
 
 ## Checklist
 - [ ] Commits are small, logical steps with Conventional Commits messages
-- [ ] Data layer: both `RawSql` and `Linq` implemented, migrations for both MySQL and SQLite
+- [ ] Data layer: both `Sql` and `Linq` implemented, migrations for both MySQL and SQLite
 - [ ] README (features) and INSTALLATION.md (setup, config) updated if affected
 - [ ] PROGRESS.md updated
 - [ ] No secrets, `.env` files or local databases committed

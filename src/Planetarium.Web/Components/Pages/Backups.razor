@@ -1,0 +1,262 @@
+@page "/backups"
+@rendermode InteractiveServer
+@inject IBackupRepository BackupRepository
+
+<PageTitle>Backups · Planetarium</PageTitle>
+
+<h1>Backups</h1>
+<p class="page-subtitle">Backup history for every system and world, when backups run, and where they are copied.</p>
+
+<section class="data-section" aria-labelledby="history-title">
+    <div class="section-header">
+        <h2 class="h5" id="history-title">History</h2>
+        <div class="d-flex gap-2">
+            <label class="visually-hidden" for="history-system">System</label>
+            <select id="history-system" class="form-select form-select-sm" @bind="systemFilter" @bind:after="() => LoadHistoryAsync(1)">
+                <option value="">All systems</option>
+                @foreach (var name in historySystems)
+                {
+                    <option value="@name">@name</option>
+                }
+            </select>
+            @* Back up now goes here once backups can be made. *@
+        </div>
+    </div>
+
+    @if (history is null)
+    {
+        <p class="text-body-secondary">Loading…</p>
+    }
+    else if (history.TotalCount == 0)
+    {
+        <p class="text-body-secondary">@(systemFilter is null ? "No backups yet." : "No backups of this system.")</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Made</th>
+                        <th scope="col">System</th>
+                        <th scope="col">World</th>
+                        <th scope="col">Foundry</th>
+                        <th scope="col" class="num">Size</th>
+                        <th scope="col">Started by</th>
+                        <th scope="col">Copies</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var backup in history.Items)
+                    {
+                        <tr @key="backup.BackupId" title="@backup.FileName">
+                            <td class="nowrap">@Format.DateTime(backup.CreatedUtc)</td>
+                            <td>
+                                @backup.InstanceName
+                                @if (backup.InstanceId is null)
+                                {
+                                    <span class="badge text-bg-secondary ms-1">deleted</span>
+                                }
+                                @if (backup.Notes is not null)
+                                {
+                                    <div class="small text-body-secondary">@backup.Notes</div>
+                                }
+                            </td>
+                            <td>
+                                @if (backup.WorldTitle is null)
+                                {
+                                    <span class="text-body-secondary">Whole system</span>
+                                }
+                                else
+                                {
+                                    @backup.WorldTitle
+                                }
+                            </td>
+                            <td>@backup.FoundryVersion</td>
+                            <td class="num">@Format.Size(backup.SizeBytes)</td>
+                            <td>@Trigger(backup.TriggeredBy)</td>
+                            <td><CopyBadges Backup="backup" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (history is not null)
+    {
+        <Pager Result="history" Singular="backup" Plural="backups" OnPage="LoadHistoryAsync" />
+    }
+</section>
+
+<section class="data-section" aria-labelledby="schedules-title">
+    <div class="section-header">
+        <h2 class="h5" id="schedules-title">Schedules</h2>
+        @* Add schedule goes here once schedules can be added. *@
+    </div>
+    <p class="small text-body-secondary">When each system (or one of its worlds) is backed up, how many backups are kept, and where they are copied.</p>
+
+    @if (schedules is null)
+    {
+        <p class="text-body-secondary">Loading…</p>
+    }
+    else if (schedules.TotalCount == 0)
+    {
+        <p class="text-body-secondary">No schedules yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">System</th>
+                        <th scope="col">Backs up</th>
+                        <th scope="col">Runs</th>
+                        <th scope="col">Keeps</th>
+                        <th scope="col">Copies to</th>
+                        <th scope="col">Last run</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var schedule in schedules.Items)
+                    {
+                        <tr @key="schedule.Id" class="@(schedule.IsEnabled ? "" : "text-body-secondary")">
+                            <td>
+                                @schedule.SystemName
+                                @if (schedule.SystemArchived)
+                                {
+                                    <span class="badge text-bg-secondary ms-1">archived</span>
+                                }
+                                @if (!schedule.IsEnabled)
+                                {
+                                    <span class="badge text-bg-secondary ms-1">off</span>
+                                }
+                            </td>
+                            <td>@(schedule.WorldTitle ?? "Whole system")</td>
+                            <td>
+                                @(Format.Cron(schedule.Cron) ?? "")
+                                <code class="small ms-1">@schedule.Cron</code>
+                            </td>
+                            <td class="nowrap" title="Daily, weekly and monthly backups kept">@schedule.KeepDaily · @schedule.KeepWeekly · @schedule.KeepMonthly</td>
+                            <td>@(schedule.Destinations.Count == 0 ? "This server only" : string.Join(", ", schedule.Destinations))</td>
+                            <td class="nowrap">@(schedule.LastRunUtc is { } last ? Format.DateTime(last) : "Never")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="small text-body-secondary mb-1">Keeps: daily · weekly · monthly backups.</p>
+    }
+    @if (schedules is not null)
+    {
+        <Pager Result="schedules" Singular="schedule" Plural="schedules" OnPage="LoadSchedulesAsync" />
+    }
+</section>
+
+<section class="data-section" aria-labelledby="destinations-title">
+    <div class="section-header">
+        <h2 class="h5" id="destinations-title">Destinations</h2>
+        @* Add destination goes here once destinations can be added. *@
+    </div>
+    <p class="small text-body-secondary">Where backups are copied: a local folder or an rclone remote. Logins are kept in the Vault.</p>
+
+    @if (destinations is null)
+    {
+        <p class="text-body-secondary">Loading…</p>
+    }
+    else if (destinations.TotalCount == 0)
+    {
+        <p class="text-body-secondary">No destinations yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Location</th>
+                        <th scope="col">Login</th>
+                        <th scope="col" class="num">Copies</th>
+                        <th scope="col" class="num">Stored</th>
+                        <th scope="col" class="num">Schedules</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var destination in destinations.Items)
+                    {
+                        <tr @key="destination.Id" class="@(destination.IsEnabled ? "" : "text-body-secondary")">
+                            <td>
+                                @destination.Name
+                                @if (!destination.IsEnabled)
+                                {
+                                    <span class="badge text-bg-secondary ms-1">off</span>
+                                }
+                            </td>
+                            <td>@(destination.Kind == DestinationKind.Local ? "Local folder" : "rclone")</td>
+                            <td><code>@destination.Location</code></td>
+                            <td>
+                                @if (destination.CredentialsSecret is null)
+                                {
+                                    <span class="text-body-secondary">None needed</span>
+                                }
+                                else
+                                {
+                                    <KeyHidden SecretName="@destination.CredentialsSecret" />
+                                }
+                            </td>
+                            <td class="num">
+                                @destination.Copies
+                                @if (destination.FailedCopies > 0)
+                                {
+                                    <span class="badge text-bg-danger ms-1">@destination.FailedCopies failed</span>
+                                }
+                            </td>
+                            <td class="num">@Format.Size(destination.StoredBytes)</td>
+                            <td class="num">@destination.Schedules</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (destinations is not null)
+    {
+        <Pager Result="destinations" Singular="destination" Plural="destinations" OnPage="LoadDestinationsAsync" />
+    }
+</section>
+
+@code {
+    private const int HistoryPageSize = 25;
+    private const int PageSize = 25;
+
+    private IReadOnlyList<string> historySystems = [];
+    private string? systemFilter;
+    private PagedResult<BackupOverview>? history;
+    private PagedResult<ScheduleSummary>? schedules;
+    private PagedResult<DestinationSummary>? destinations;
+
+    protected override async Task OnInitializedAsync()
+    {
+        historySystems = await BackupRepository.GetHistorySystemsAsync();
+        await LoadHistoryAsync(1);
+        await LoadSchedulesAsync(1);
+        await LoadDestinationsAsync(1);
+    }
+
+    private async Task LoadHistoryAsync(int page) =>
+        history = await BackupRepository.GetHistoryAsync(string.IsNullOrEmpty(systemFilter) ? null : systemFilter, page, HistoryPageSize);
+
+    private async Task LoadSchedulesAsync(int page) => schedules = await BackupRepository.GetSchedulesAsync(page, PageSize);
+
+    private async Task LoadDestinationsAsync(int page) => destinations = await BackupRepository.GetDestinationsAsync(page, PageSize);
+
+    private static string Trigger(JobTrigger? trigger) => trigger switch
+    {
+        JobTrigger.Schedule => "Schedule",
+        JobTrigger.User => "You",
+        JobTrigger.System => "Planetarium",
+        _ => "Unknown",
+    };
+}

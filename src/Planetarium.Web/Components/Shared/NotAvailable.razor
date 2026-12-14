@@ -1,0 +1,8 @@
+@* A value Planetarium can't know yet. Shown instead of a made-up 0 or default. *@
+<span class="text-body-secondary fst-italic small" title="@Reason">@Text</span>
+
+@code {
+    [Parameter] public string Text { get; set; } = "Not read yet";
+
+    [Parameter] public string? Reason { get; set; }
+}

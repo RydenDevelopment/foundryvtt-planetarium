@@ -70,9 +70,11 @@ the rest.
   Planetarium warns you if two player-facing servers share a key.
 - Choose how Foundry is downloaded: store your Foundry account login (encrypted) for automatic
   downloads, or paste a timed download link each time and store no credentials at all.
-- A random admin password is generated for every server.
+- Every server gets its own admin key, typed in or copied from one in the vault.
 
 ### Stay informed
+- An event log of what happened and when, with reports such as backups per system (count, size,
+  newest backup, copies still pending or failed) and events per system by severity.
 - Notifications on failures through Discord, ntfy or email.
 - Export your Planetarium configuration.
 
@@ -107,7 +109,7 @@ curl -fsSLO https://raw.githubusercontent.com/RydenDevelopment/foundryvtt-planet
 docker compose up -d
 ```
 
-Then open <http://localhost:8080>. See [INSTALLATION.md](INSTALLATION.md) for the full guide and custom settings.
+Then open <http://localhost:31000>. See [INSTALLATION.md](INSTALLATION.md) for the full guide and custom settings.
 
 ## Built with
 

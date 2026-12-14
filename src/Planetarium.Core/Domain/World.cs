@@ -1,24 +1,23 @@
 namespace Planetarium.Core.Domain;
 
-/// <summary>A Foundry world inside an instance.</summary>
+/// <summary>
+/// A Foundry world on an instance. A reference row kept up to date by scanning: only the
+/// stable identity is stored; game system, size and last played are read live from Foundry.
+/// </summary>
 public class World
 {
     public int Id { get; set; }
 
     public int InstanceId { get; set; }
 
-    /// <summary>Foundry's world id (the folder name under Data/worlds).</summary>
+    /// <summary>Foundry's world id (the folder name under Data/worlds). Can't be changed in Foundry.</summary>
     public required string FoundryId { get; set; }
 
+    /// <summary>The world's title; updated by each scan.</summary>
     public required string Title { get; set; }
 
-    /// <summary>Game system id from world.json, e.g. "dnd5e".</summary>
-    public string? GameSystem { get; set; }
-
-    /// <summary>True for the world the instance launches on startup.</summary>
-    public bool IsActive { get; set; }
-
-    public DateTime? LastPlayedUtc { get; set; }
+    /// <summary>When a scan stopped finding the world. Null = the world exists.</summary>
+    public DateTime? ArchivedUtc { get; set; }
 
     public Instance? Instance { get; set; }
 }

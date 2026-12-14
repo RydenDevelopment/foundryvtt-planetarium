@@ -1,0 +1,8 @@
+::deep .new-system {
+    max-width: 36rem;
+    margin-top: 1rem;
+}
+
+.progress-steps {
+    padding-left: 1.25rem;
+}

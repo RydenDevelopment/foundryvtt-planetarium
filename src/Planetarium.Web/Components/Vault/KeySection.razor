@@ -1,0 +1,278 @@
+@* Keys: the list with what uses each, and add, rename and delete. Values are never shown or changed. *@
+@using System.ComponentModel.DataAnnotations
+@using Planetarium.Data.Security
+@inject IVaultRepository VaultRepository
+@inject SecretStore Store
+
+<section class="data-section" aria-labelledby="keys-title">
+    <div class="section-header">
+        <h2 class="h5" id="keys-title">Keys</h2>
+        @if (!adding)
+        {
+            <button class="btn btn-sm btn-outline-secondary" @onclick="StartAdd">Add key</button>
+        }
+    </div>
+    <p class="small text-body-secondary">
+        Admin keys for signing in to Foundry servers, and other logins Planetarium keeps encrypted, each
+        marked with what it is for. Licence keys and the foundryvtt.com login are kept above. A key's value
+        is never shown and can't be changed: for another value, add a new key. Names can be changed to keep
+        them organised.
+    </p>
+
+    @if (adding)
+    {
+        <EditForm Model="addForm" OnValidSubmit="AddAsync" class="vault-form mb-3" FormName="add-key">
+            <DataAnnotationsValidator />
+            <div class="mb-2">
+                <label class="form-label small" for="key-name">Name</label>
+                <InputText id="key-name" class="form-control form-control-sm" @bind-Value="addForm.Name" placeholder="Main admin password" />
+                <div class="form-text">How you pick it later, e.g. when creating a system. It can't be renamed.</div>
+                <ValidationMessage For="() => addForm.Name" />
+            </div>
+            <div class="mb-2">
+                <label class="form-label small" for="key-value">Value</label>
+                <InputText id="key-value" type="password" class="form-control form-control-sm" @bind-Value="addForm.Value" autocomplete="new-password" />
+                <ValidationMessage For="() => addForm.Value" />
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary" disabled="@busy">Add key</button>
+                <button type="button" class="btn btn-sm btn-link" disabled="@busy" @onclick="() => adding = false">Cancel</button>
+            </div>
+        </EditForm>
+    }
+
+    @if (message is not null)
+    {
+        <div class="alert @(failed ? "alert-danger" : "alert-success") py-2 small">@message</div>
+    }
+
+    @if (secrets is null)
+    {
+        <p class="text-body-secondary">Loading…</p>
+    }
+    else if (secrets.TotalCount == 0)
+    {
+        <p class="text-body-secondary">No keys yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Value</th>
+                        <th scope="col">Used for</th>
+                        <th scope="col">Used by</th>
+                        <th scope="col">Last set</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var secret in secrets.Items)
+                    {
+                        <tr @key="secret.Name">
+                            @if (renaming == secret.Name)
+                            {
+                                <td colspan="6">
+                                    <EditForm Model="renameForm" OnValidSubmit="RenameAsync" class="vault-form" FormName="rename-key">
+                                        <DataAnnotationsValidator />
+                                        <label class="form-label small" for="rename-key">New name for <code>@secret.Name</code></label>
+                                        <div class="d-flex gap-2">
+                                            <InputText id="rename-key" class="form-control form-control-sm" @bind-Value="renameForm.Name" />
+                                            <button type="submit" class="btn btn-sm btn-primary" disabled="@busy">Save</button>
+                                            <button type="button" class="btn btn-sm btn-link" disabled="@busy" @onclick="() => renaming = null">Cancel</button>
+                                        </div>
+                                        <ValidationMessage For="() => renameForm.Name" />
+                                    </EditForm>
+                                </td>
+                            }
+                            else
+                            {
+                                <td><code>@secret.Name</code></td>
+                                <td><KeyHidden /></td>
+                                <td>
+                                    @if (secret.Use is { } use)
+                                    {
+                                        @UseLabel(use)
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-secondary">Unused</span>
+                                    }
+                                </td>
+                                <td>@secret.UsedBy</td>
+                                <td class="nowrap">@Format.Date(secret.UpdatedUtc)</td>
+                                <td class="text-end nowrap">
+                                    @if (deleting == secret.Name)
+                                    {
+                                        <ConfirmInline Message="@($"Delete {secret.Name}?")" Busy="busy"
+                                                       OnConfirm="() => DeleteAsync(secret)" OnCancel="() => deleting = null" />
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-link" @onclick="() => StartRename(secret.Name)">Rename</button>
+                                        <button class="btn btn-sm btn-link text-danger" @onclick="() => { deleting = secret.Name; message = null; }">Delete</button>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (secrets is not null)
+    {
+        <Pager Result="secrets" Singular="key" Plural="keys" OnPage="LoadAsync" />
+    }
+</section>
+
+@code {
+    private const int PageSize = 25;
+
+    /// <summary>Called after a key is added or deleted.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private PagedResult<SecretSummary>? secrets;
+    private readonly KeyForm addForm = new();
+    private readonly NameForm renameForm = new();
+    private bool adding;
+    private string? renaming;
+    private string? deleting;
+    private bool busy;
+    private string? message;
+    private bool failed;
+
+    protected override Task OnInitializedAsync() => LoadAsync(1);
+
+    public async Task ReloadAsync()
+    {
+        await LoadAsync(secrets?.Page ?? 1);
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync(int page) => secrets = await VaultRepository.GetKeysAsync(page, PageSize);
+
+    private void StartAdd()
+    {
+        addForm.Name = addForm.Value = "";
+        (adding, renaming, deleting, message) = (true, null, null, null);
+    }
+
+    private async Task AddAsync()
+    {
+        var name = addForm.Name.Trim();
+        if (IsReserved(name))
+        {
+            (message, failed) = ($"{name} is a name Planetarium keeps for its own keys. Pick another name.", true);
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            await Store.AddAsync(name, addForm.Value);
+            (message, failed, adding) = ($"{name} added.", false, false);
+            await LoadAsync(1);
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            (message, failed) = (VaultErrors.Describe(ex, $"A key called {name} exists already. Pick another name.", ""), true);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void StartRename(string name)
+    {
+        renameForm.Name = name;
+        (renaming, deleting, adding, message) = (name, null, false, null);
+    }
+
+    private async Task RenameAsync()
+    {
+        var name = renaming!;
+        var newName = renameForm.Name.Trim();
+        if (newName == name)
+        {
+            renaming = null;
+            return;
+        }
+
+        if (IsReserved(newName))
+        {
+            (message, failed) = ($"{newName} is a name Planetarium keeps for its own keys. Pick another name.", true);
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var renamed = await VaultRepository.RenameKeyAsync(name, newName);
+            (message, failed, renaming) = (renamed ? $"{name} renamed to {newName}." : $"{name} was deleted in the meantime.", !renamed, null);
+            await LoadAsync(secrets?.Page ?? 1);
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            (message, failed) = (VaultErrors.Describe(ex, $"A key called {newName} exists already. Pick another name.", ""), true);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task DeleteAsync(SecretSummary secret)
+    {
+        busy = true;
+        try
+        {
+            await Store.DeleteAsync(secret.Name);
+            (message, failed, deleting) = ($"{secret.Name} deleted.", false, null);
+            await LoadAsync(1);
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            var inUse = $"{secret.Name} is used by {secret.UsedBy}. Change that first.";
+            (message, failed, deleting) = (VaultErrors.Describe(ex, "", inUse), true, null);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    // The foundryvtt.com login and licence keys have names Planetarium picks; a key can't take one of those.
+    private static bool IsReserved(string name) =>
+        name is FoundryAccount.UsernameSecret or FoundryAccount.PasswordSecret
+        || name.StartsWith("licence/", StringComparison.OrdinalIgnoreCase);
+
+    private static string UseLabel(SecretUse use) => use switch
+    {
+        SecretUse.AdminKey => "Server admin key",
+        SecretUse.DestinationCredentials => "Backup storage login",
+        SecretUse.NotificationTarget => "Notification address",
+        _ => use.ToString(),
+    };
+
+    private sealed class KeyForm
+    {
+        [Required(ErrorMessage = "Enter a name."), StringLength(SecretStore.MaxNameLength)]
+        public string Name { get; set; } = "";
+
+        [Required(ErrorMessage = "Enter the value.")]
+        public string Value { get; set; } = "";
+    }
+
+    private sealed class NameForm
+    {
+        [Required(ErrorMessage = "Enter a name."), StringLength(SecretStore.MaxNameLength)]
+        public string Name { get; set; } = "";
+    }
+}

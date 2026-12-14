@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Planetarium.Core\Planetarium.Core.csproj" />
     <ProjectReference Include="..\Planetarium.Data\Planetarium.Data.csproj" />
+    <ProjectReference Include="..\Planetarium.Docker\Planetarium.Docker.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -10,6 +11,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <!-- Brings in _framework/blazor.web.js. The SDK only turns this on when it sees .razor files,
+         and the Dockerfile restores with just the .csproj files copied in, so say it here. -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
 
 </Project>

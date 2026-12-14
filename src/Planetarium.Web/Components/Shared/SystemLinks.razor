@@ -1,0 +1,25 @@
+@* Where to open a system: its public hostname and/or the port published on the Docker host. *@
+@inject NavigationManager Navigation
+
+@if (Hostname is not null)
+{
+    <a class="system-link" href="@($"https://{Hostname}")" target="_blank" rel="noopener" @onclick:stopPropagation>@Hostname</a>
+}
+@if (LocalUrl is { } local)
+{
+    <a class="system-link" href="@local" target="_blank" rel="noopener" @onclick:stopPropagation>@local.Replace("http://", "")</a>
+}
+@if (Hostname is null && LocalUrl is null)
+{
+    <span class="system-link text-body-secondary">No hostname or published port</span>
+}
+
+@code {
+    [Parameter] public string? Hostname { get; set; }
+
+    /// <summary>The port Foundry is published on, on the same host as Planetarium.</summary>
+    [Parameter] public int? PublishedPort { get; set; }
+
+    /// <summary>The address you reach Planetarium on, with Foundry's published port.</summary>
+    private string? LocalUrl => PublishedPort is { } port ? $"http://{new Uri(Navigation.BaseUri).Host}:{port}" : null;
+}

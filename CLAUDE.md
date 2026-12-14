@@ -29,18 +29,28 @@ Read this file, `docs/BRIEF.md` and `PROGRESS.md`, then continue from "Next step
 - `src/Planetarium.Core`: domain (`Instance`, `World`), repository interfaces, `IInstanceController`. No dependencies.
 - `src/Planetarium.Data`: EF Core contexts, migrations, repositories, `AddPlanetariumData()`.
 - `src/Planetarium.Web`: Blazor UI.
+- `src/Planetarium.Docker`: Docker access (Docker.DotNet.Enhanced): finding Foundry containers, `/api/status`, `DockerController`.
 - `tests/Planetarium.Data.Tests`: repository tests, run against both query modes on in-memory SQLite.
+- `tests/Planetarium.Docker.Tests`: the container rules (recognising Foundry, version, hostname), no Docker needed.
 - `deploy/`: base stack (Planetarium, MySQL, docker-socket-proxy). Planetarium manages Foundry containers
   through the Docker API and never edits compose files. `deploy/testing/`: hand-written Foundry test stack.
 - Code uses plain names (`Instance`, `World`); themed terms (System, Atlas, Orbit, Eclipse) are UI-only.
 
 ## Storage (temporary course constraint)
-A course requires MySQL and hand-written SQL. After the course: drop `QueryMode.RawSql` and switch to SQLite.
-- `Storage:Provider` = `MySql` | `Sqlite`; `Storage:QueryMode` = `RawSql` | `Linq`. Read once at startup.
-- Raw SQL lives only in `src/Planetarium.Data/Repositories/RawSql/*Queries.cs` as C# raw string literals.
+A course requires MySQL and hand-written SQL. After the course: drop `QueryMode.Sql` and switch to SQLite.
+- `Storage:Provider` = `MySql` | `Sqlite`; `Storage:QueryMode` = `Sql` | `Linq` (the 0.1.0 name `RawSql` is still accepted). Read once at startup.
+- Hand-written SQL lives only in `src/Planetarium.Data/Repositories/Sql/Queries/<Table>.cs` (class `<Table>Queries`) as C# raw string literals.
   Rules: `@PascalCase` parameters, a `// SET @Param = ...;` comment above each query, snake_case
   identifiers, no backticks, and SQL that runs on both MySQL and SQLite. Provider-specific SQL goes in `ISqlDialect`.
-- Every repository change needs both implementations (RawSql + Linq); the shared tests in
+- Repositories: `IRepository<TEntity, TKey>` holds the shared CRUD (`GetById`, `GetPage`, `Add`, `Update`,
+  `Delete`; no "get all": pages are capped at `Paging.MaxPageSize`). Generic implementations:
+  `LinqRepository<TEntity, TKey>` (open generic) and `SqlRepository<TEntity, TKey, TQueries>`.
+  A CRUD-only entity needs only `Queries/<Table>.cs` implementing `ITableQueries` (pages ordered by key)
+  plus one DI line for the Sql mode. An entity with more needs `I<Entity>Repository : IRepository<...>`
+  and a Sql and Linq class extending the generic ones.
+- The Sql mode fills each `@Name` from the entity property with that name; `CreatedUtc` is set on insert
+  only, `UpdatedUtc` on every insert and update (`Repositories/Timestamps.cs`).
+- Every repository change needs both implementations (Sql + Linq); the shared tests in
   `RepositoryTestBase` must pass for both.
 - Schema changes: edit `PlanetariumDbContext`, then add a migration for each provider:
   ```
@@ -52,6 +62,8 @@ A course requires MySQL and hand-written SQL. After the course: drop `QueryMode.
 ## Commands
 - Build: `dotnet build`  Test: `dotnet test` (SQLite only; MySQL tests are skipped)
 - MySQL tests too: set `PLANETARIUM_TEST_MYSQL=server=localhost;port=3306;user=root;password=<MYSQL_ROOT_PASSWORD>` first.
-  Each test creates and drops its own `planetarium_test_*` database.
+  Each test creates and drops its own `planetarium_test_*` database (`MySqlPrivilegeTests` also a `pt_app_*` user).
+- MySQL users: the app runs as `planetarium_app` (rows only); migrations use `ConnectionStrings:MySqlMigrations`
+  (`planetarium_migrator`). Anything the app does at runtime must work with SELECT/INSERT/UPDATE/DELETE only.
 - MySQL for dev: copy `.env.example` to `.env`, then `docker compose -f compose.dev.yaml up -d`
 - Run: `dotnet run --project src/Planetarium.Web` (http://localhost:5119). Without MySQL: set `Storage__Provider=Sqlite`.

@@ -1,0 +1,9 @@
+# Test-only additions to the Planetarium stack: preselects the test stack's Foundry version in
+# "New system". Run from deploy/:
+#   docker compose -f compose.yaml -f testing/planetarium.yaml --env-file testing/.env up -d
+# The foundryvtt.com login, licence keys and admin keys are set in Planetarium's Vault.
+
+services:
+  planetarium:
+    environment:
+      Foundry__DefaultVersion: ${FOUNDRY_IMAGE_TAG:-14.371}

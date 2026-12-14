@@ -1,0 +1,28 @@
+@* How a backup's copies stand: "2 verified", "1 pending", "1 failed". *@
+@if (Backup.Copies == 0)
+{
+    <span class="text-body-secondary">On this server only</span>
+}
+else
+{
+    @if (Backup.VerifiedCopies > 0)
+    {
+        <span class="badge text-bg-success me-1">@Backup.VerifiedCopies verified</span>
+    }
+    @if (Backup.CopiedCopies > 0)
+    {
+        <span class="badge text-bg-info me-1" title="Copied, not checked yet">@Backup.CopiedCopies copied</span>
+    }
+    @if (Backup.PendingCopies > 0)
+    {
+        <span class="badge text-bg-secondary me-1">@Backup.PendingCopies pending</span>
+    }
+    @if (Backup.FailedCopies > 0)
+    {
+        <span class="badge text-bg-danger me-1">@Backup.FailedCopies failed</span>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public BackupOverview Backup { get; set; } = default!;
+}

@@ -1,0 +1,21 @@
+@* A placeholder for a menu page that isn't built yet: what it will do, in one line. *@
+<PageTitle>@Title · Planetarium</PageTitle>
+
+<h1>@Title</h1>
+@if (Subtitle is not null)
+{
+    <p class="page-subtitle">@Subtitle</p>
+}
+
+<div class="coming-soon">
+    <span class="badge text-bg-secondary">Coming soon</span>
+    <p>@Description</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    [Parameter] public string? Subtitle { get; set; }
+
+    [Parameter, EditorRequired] public string Description { get; set; } = "";
+}

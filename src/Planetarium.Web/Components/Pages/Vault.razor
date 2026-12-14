@@ -1,0 +1,22 @@
+@page "/vault"
+@rendermode InteractiveServer
+
+<PageTitle>Vault · Planetarium</PageTitle>
+
+<h1>Vault</h1>
+<p class="page-subtitle">Licences and keys. Keys are stored encrypted and never shown.</p>
+
+<FoundryAccountSection OnChanged="ReloadKeysAsync" />
+<LicenceSection @ref="licenceSection" OnChanged="ReloadKeysAsync" />
+<KeySection @ref="keySection" OnChanged="ReloadLicencesAsync" />
+
+@code {
+    private LicenceSection? licenceSection;
+    private KeySection? keySection;
+
+    // A licence brings its key, and the key list shows what uses each key, so a change in one section
+    // reloads the other.
+    private Task ReloadKeysAsync() => keySection?.ReloadAsync() ?? Task.CompletedTask;
+
+    private Task ReloadLicencesAsync() => licenceSection?.ReloadAsync() ?? Task.CompletedTask;
+}
