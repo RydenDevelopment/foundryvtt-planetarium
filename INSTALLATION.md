@@ -62,7 +62,7 @@ To change a default, create a file called `.env` next to `compose.yaml`
 | Variable | Default | What it does |
 |---|---|---|
 | `PLANETARIUM_PORT` | `127.0.0.1:31000` | Where the web interface is available. The default only allows this computer. |
-| `PLANETARIUM_TAG` | `latest` | Planetarium version to run, e.g. `0.5.0` |
+| `PLANETARIUM_TAG` | `latest` | Planetarium version to run, e.g. `0.5.1` |
 | `TZ` | `UTC` | Time zone, e.g. `Europe/Stockholm` |
 | `MYSQL_APP_PASSWORD` | `planetarium-app` | Password of `planetarium_app`, the database user Planetarium runs as. Set it before the first start (see [Database users](#database-users)). No quotes. |
 | `MYSQL_PASSWORD` | `planetarium` | Password of `planetarium_migrator`, the database user that updates the tables. Set it before the first start. No quotes. |

@@ -220,6 +220,7 @@ Plan:
    Done 2026-12-14: v0.5.0 tagged and published (0.5.0, 0.5, latest; amd64 + arm64). The publish run hung
    uploading its build cache after the push and was cancelled; `bugfix/publish-cache` caps the cache
    upload (5 min, errors ignored) and the build step (30 min).
+   Release 0.5.1 (2026-12-14) checks that fix: PR into `main`, then tag `v0.5.1`, then merge back.
 7. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
 
