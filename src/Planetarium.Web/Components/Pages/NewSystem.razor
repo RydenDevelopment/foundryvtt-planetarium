@@ -161,11 +161,11 @@ else
                     <InputRadio id="admin-new" class="form-check-input" Value="KeyChoice.New" />
                     <label class="form-check-label" for="admin-new">A new admin key</label>
                 </div>
-                @if (usedAdminKeys.Count > 0)
+                @if (unusedKeys.Count + usedAdminKeys.Count > 0)
                 {
                     <div class="form-check">
                         <InputRadio id="admin-in-use" class="form-check-input" Value="KeyChoice.InUse" />
-                        <label class="form-check-label" for="admin-in-use">The same as another system's admin key</label>
+                        <label class="form-check-label" for="admin-in-use">A copy of a key in the Vault</label>
                     </div>
                 }
                 <div class="form-check">
@@ -182,15 +182,15 @@ else
                         <option value="@key.Name">@key.Name</option>
                     }
                 </InputSelect>
-                <div class="form-text">The key becomes this system's admin key.</div>
+                <div class="form-text">The key itself becomes this system's admin key; no copy is made.</div>
             }
             else if (form.AdminChoice == KeyChoice.InUse)
             {
                 <InputSelect class="form-select mt-2" aria-label="Admin key to copy" @bind-Value="form.AdminSource">
-                    <option value="">Pick a system's key</option>
-                    @foreach (var key in usedAdminKeys)
+                    <option value="">Pick the key to copy</option>
+                    @foreach (var key in unusedKeys.Concat(usedAdminKeys).OrderBy(k => k.Name, StringComparer.OrdinalIgnoreCase))
                     {
-                        <option value="@key.Name">@key.Name (@key.UsedBy)</option>
+                        <option value="@key.Name">@key.Name (@(key.UsedBy ?? "unused"))</option>
                     }
                 </InputSelect>
             }
@@ -209,7 +209,7 @@ else
                 </div>
                 @if (form.AdminChoice == KeyChoice.InUse)
                 {
-                    <div class="form-text">Each system keeps its own admin key: the value is copied, so changing one later doesn't change the other.</div>
+                    <div class="form-text">The value is copied into a new key for this system, so changing one later doesn't change the other.</div>
                 }
             }
         </fieldset>
@@ -430,11 +430,11 @@ else
                 {
                     if (string.IsNullOrEmpty(form.AdminSource))
                     {
-                        error = "Pick the system's key to copy, or choose another option.";
+                        error = "Pick the key to copy, or choose another option.";
                         return null;
                     }
 
-                    // Another system's key: its value is copied into a new key for this system.
+                    // Any admin key, unused or another system's: its value is copied into a new key for this system.
                     adminValue = await Store.GetValueAsync(form.AdminSource);
                 }
                 else if (string.IsNullOrEmpty(form.AdminValue))
@@ -504,7 +504,7 @@ else
         /// <summary>The unused key that becomes this system's admin key (preselected).</summary>
         public string? AdminUnused { get; set; }
 
-        /// <summary>Another system's admin key whose value is copied, picked on purpose.</summary>
+        /// <summary>The key whose value is copied into a new key, unused or another system's; picked on purpose.</summary>
         public string? AdminSource { get; set; }
 
         public string? AdminValue { get; set; }
