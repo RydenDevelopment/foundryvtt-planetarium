@@ -13,8 +13,9 @@
         }
     </div>
     <p class="small text-body-secondary">
-        Everything Planetarium keeps encrypted: licence keys, server admin keys, the foundryvtt.com login,
-        backup storage logins and notification addresses. Values can be replaced, never shown.
+        Admin keys for signing in to Foundry servers, and the other logins Planetarium keeps encrypted, each
+        marked with what it is for. Licence keys are kept with their licence above. Values can be replaced,
+        never shown.
     </p>
 
     @if (adding)
@@ -150,7 +151,7 @@
         StateHasChanged();
     }
 
-    private async Task LoadAsync(int page) => secrets = await VaultRepository.GetSecretsAsync(page, PageSize);
+    private async Task LoadAsync(int page) => secrets = await VaultRepository.GetKeysAsync(page, PageSize);
 
     private void StartAdd()
     {
@@ -217,9 +218,7 @@
         }
         catch (Exception ex)
         {
-            var inUse = secret.Use == SecretUse.LicenceKey
-                ? $"{secret.Name} is the key of the licence {secret.UsedBy}. Delete the licence instead."
-                : $"{secret.Name} is used by {secret.UsedBy}. Change that first.";
+            var inUse = $"{secret.Name} is used by {secret.UsedBy}. Change that first.";
             (message, failed, deleting) = (VaultErrors.Describe(ex, "", inUse), true, null);
         }
         finally
@@ -230,7 +229,6 @@
 
     private static string UseLabel(SecretUse use) => use switch
     {
-        SecretUse.LicenceKey => "Licence key",
         SecretUse.AdminKey => "Server admin key",
         SecretUse.DestinationCredentials => "Backup storage login",
         SecretUse.NotificationTarget => "Notification address",

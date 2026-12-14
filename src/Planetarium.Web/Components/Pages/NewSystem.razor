@@ -127,7 +127,7 @@ else
                                    autocomplete="new-password" placeholder="Licence key" />
                     </div>
                 </div>
-                <div class="form-text">Saved in the Vault, its key as <code>@NewLicenceKeyName</code>.</div>
+                <div class="form-text">Saved in the Vault under Licences.</div>
             }
         </fieldset>
 
@@ -221,7 +221,7 @@ else
         credentials = await CredentialSource.GetAsync();
         licences = [.. (await VaultRepository.GetLicencesAsync(1, Paging.MaxPageSize)).Items];
         // Keys an admin key can be copied from: other systems' admin keys and keys nothing uses yet.
-        adminKeys = [.. (await VaultRepository.GetSecretsAsync(1, Paging.MaxPageSize)).Items
+        adminKeys = [.. (await VaultRepository.GetKeysAsync(1, Paging.MaxPageSize)).Items
             .Where(k => k.Use is null or SecretUse.AdminKey)];
 
         var published = await Versions.GetPublishedAsync();
@@ -240,15 +240,12 @@ else
 
     private LicenceSummary? SelectedLicence => licences.FirstOrDefault(l => l.Id == form.LicenceId);
 
-    private string NewLicenceKeyName =>
-        $"{(string.IsNullOrWhiteSpace(form.LicenceLabel) ? "<licence name>" : form.LicenceLabel.Trim())} key";
-
-    // Suggests "<system name> admin key" until the user changes it themselves.
+    // Suggests the system's name until the user changes it themselves.
     private void SuggestAdminKeyName()
     {
         if (!adminKeyNameTouched || string.IsNullOrWhiteSpace(form.AdminKeyName))
         {
-            form.AdminKeyName = string.IsNullOrWhiteSpace(form.Name) ? "" : $"{form.Name.Trim()} admin key";
+            form.AdminKeyName = string.IsNullOrWhiteSpace(form.Name) ? "" : form.Name.Trim();
             adminKeyNameTouched = false;
         }
     }
@@ -350,15 +347,14 @@ else
                     return null;
                 }
 
-                if (licences.Any(l => string.Equals(l.Label, label, StringComparison.OrdinalIgnoreCase))
-                    || await Store.ExistsAsync(NewLicenceKeyName))
+                if (licences.Any(l => string.Equals(l.Label, label, StringComparison.OrdinalIgnoreCase)))
                 {
                     error = $"A licence called {label} exists already. Pick another name, or choose it from the Vault.";
                     return null;
                 }
 
                 licenceValue = form.LicenceKey!.Trim();
-                newLicence = new NewLicence(label, Store.Create(NewLicenceKeyName, licenceValue));
+                newLicence = new NewLicence(label, Store.Create(await Store.LicenceKeyNameAsync(label), licenceValue));
                 break;
         }
 
