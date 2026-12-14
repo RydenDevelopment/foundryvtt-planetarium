@@ -1,6 +1,7 @@
 @* The foundryvtt.com login new servers download Foundry with. Two secrets with fixed names. *@
 @using Planetarium.Data.Security
 @inject SecretStore Store
+@inject IFoundryAccountCheck AccountCheck
 
 <section class="data-section" aria-labelledby="account-title">
     <div class="section-header">
@@ -11,8 +12,8 @@
         }
     </div>
     <p class="small text-body-secondary">
-        Your foundryvtt.com login. New servers use it to download Foundry. Without it, New system asks for a
-        timed download link instead.
+        Your foundryvtt.com login. New servers use it to download Foundry; Planetarium logs in once to check it
+        before saving. Without it, New system asks for a timed download link instead.
     </p>
 
     @if (!loaded)
@@ -21,7 +22,7 @@
     }
     else if (editing)
     {
-        <EditForm Model="form" OnValidSubmit="SaveAsync" class="vault-form" FormName="foundry-account">
+        <EditForm Model="form" OnValidSubmit="() => SaveAsync(check: true)" class="vault-form" FormName="foundry-account">
             <DataAnnotationsValidator />
             <div class="mb-2">
                 <label class="form-label small" for="account-username">Username or email</label>
@@ -35,7 +36,11 @@
                 <ValidationMessage For="() => form.Password" />
             </div>
             <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-sm btn-primary" disabled="@busy">Save</button>
+                <button type="submit" class="btn btn-sm btn-primary" disabled="@busy">@(busy ? "Checking with foundryvtt.com…" : "Check and save")</button>
+                @if (offerUnchecked)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-warning" disabled="@busy" @onclick="() => SaveAsync(check: false)">Save without checking</button>
+                }
                 <button type="button" class="btn btn-sm btn-link" disabled="@busy" @onclick="() => editing = false">Cancel</button>
             </div>
         </EditForm>
@@ -80,6 +85,7 @@
     private bool editing;
     private bool confirmRemove;
     private bool busy;
+    private bool offerUnchecked;
     private string? message;
     private bool failed;
 
@@ -105,11 +111,15 @@
         form.Username = username ?? "";
         form.Password = "";
         form.PasswordRequired = !hasLogin;
-        message = null;
+        (message, offerUnchecked) = (null, false);
         editing = true;
     }
 
-    private async Task SaveAsync()
+    /// <summary>
+    /// Logs in to foundryvtt.com with the login first, the way a new server will, and saves it only if the site
+    /// accepts it. If the site can't be reached, the user may save it unchecked.
+    /// </summary>
+    private async Task SaveAsync(bool check)
     {
         if (form.PasswordRequired && string.IsNullOrEmpty(form.Password))
         {
@@ -120,13 +130,30 @@
         busy = true;
         try
         {
+            if (check)
+            {
+                // Editing only the username checks it with the saved password.
+                var password = string.IsNullOrEmpty(form.Password)
+                    ? await Store.GetValueAsync(FoundryAccount.PasswordSecret) ?? ""
+                    : form.Password;
+                switch (await AccountCheck.CheckAsync(form.Username.Trim(), password))
+                {
+                    case FoundryAccountCheckResult.Invalid:
+                        (message, failed, offerUnchecked) = ("foundryvtt.com refused this login. Check the username or email and the password. Nothing was saved.", true, false);
+                        return;
+                    case FoundryAccountCheckResult.Unchecked:
+                        (message, failed, offerUnchecked) = ("foundryvtt.com couldn't be reached, so the login couldn't be checked. Try again, or save it without checking.", true, true);
+                        return;
+                }
+            }
+
             await Store.SetAsync(FoundryAccount.UsernameSecret, form.Username.Trim());
             if (!string.IsNullOrEmpty(form.Password))
             {
                 await Store.SetAsync(FoundryAccount.PasswordSecret, form.Password);
             }
 
-            (message, failed) = ("Login saved.", false);
+            (message, failed, offerUnchecked) = (check ? "foundryvtt.com accepted the login. Saved." : "Login saved without checking.", false, false);
             editing = false;
             await LoadAsync();
             await OnChanged.InvokeAsync();
