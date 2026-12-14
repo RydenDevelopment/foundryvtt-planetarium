@@ -122,3 +122,8 @@ h1:focus {
     justify-content: space-between;
     gap: 1rem;
 }
+
+/* Add and edit forms in the Vault: a narrow column inside the section. */
+.vault-form {
+    max-width: 32rem;
+}

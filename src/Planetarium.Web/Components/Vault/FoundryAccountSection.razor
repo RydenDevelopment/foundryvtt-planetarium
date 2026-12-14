@@ -1,0 +1,176 @@
+@* The foundryvtt.com login new servers download Foundry with. Two secrets with fixed names. *@
+@using Planetarium.Data.Security
+@inject SecretStore Store
+
+<section class="data-section" aria-labelledby="account-title">
+    <div class="section-header">
+        <h2 class="h5" id="account-title">Foundry account</h2>
+        @if (!editing && loaded)
+        {
+            <button class="btn btn-sm btn-outline-secondary" @onclick="StartEdit">@(hasLogin ? "Change" : "Add login")</button>
+        }
+    </div>
+    <p class="small text-body-secondary">
+        Your foundryvtt.com login. New servers use it to download Foundry. Without it, New system asks for a
+        timed download link instead.
+    </p>
+
+    @if (!loaded)
+    {
+        <p class="text-body-secondary">Loading…</p>
+    }
+    else if (editing)
+    {
+        <EditForm Model="form" OnValidSubmit="SaveAsync" class="vault-form" FormName="foundry-account">
+            <DataAnnotationsValidator />
+            <div class="mb-2">
+                <label class="form-label small" for="account-username">Username or email</label>
+                <InputText id="account-username" class="form-control form-control-sm" @bind-Value="form.Username" autocomplete="off" />
+                <ValidationMessage For="() => form.Username" />
+            </div>
+            <div class="mb-2">
+                <label class="form-label small" for="account-password">Password</label>
+                <InputText id="account-password" type="password" class="form-control form-control-sm" @bind-Value="form.Password"
+                           autocomplete="new-password" placeholder="@(hasLogin ? "Leave empty to keep the saved password" : "")" />
+                <ValidationMessage For="() => form.Password" />
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary" disabled="@busy">Save</button>
+                <button type="button" class="btn btn-sm btn-link" disabled="@busy" @onclick="() => editing = false">Cancel</button>
+            </div>
+        </EditForm>
+    }
+    else if (hasLogin)
+    {
+        <dl class="row small mb-2">
+            <dt class="col-sm-2">Username</dt>
+            <dd class="col-sm-10">@(username ?? "can't be read, set it again")</dd>
+            <dt class="col-sm-2">Password</dt>
+            <dd class="col-sm-10"><KeyHidden /></dd>
+        </dl>
+        @if (confirmRemove)
+        {
+            <ConfirmInline Message="Remove the foundryvtt.com login from Planetarium?" ConfirmText="Remove" Busy="busy"
+                           OnConfirm="RemoveAsync" OnCancel="() => confirmRemove = false" />
+        }
+        else
+        {
+            <button class="btn btn-sm btn-link text-danger px-0" @onclick="() => confirmRemove = true">Remove login</button>
+        }
+    }
+    else
+    {
+        <p class="text-body-secondary">No login saved.</p>
+    }
+
+    @if (message is not null)
+    {
+        <div class="alert @(failed ? "alert-danger" : "alert-success") py-2 small mt-2 mb-0">@message</div>
+    }
+</section>
+
+@code {
+    /// <summary>Called after the login is saved or removed (the key list shows it too).</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private readonly AccountForm form = new();
+    private bool loaded;
+    private bool hasLogin;
+    private string? username;
+    private bool editing;
+    private bool confirmRemove;
+    private bool busy;
+    private string? message;
+    private bool failed;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        hasLogin = await Store.ExistsAsync(FoundryAccount.UsernameSecret) && await Store.ExistsAsync(FoundryAccount.PasswordSecret);
+        try
+        {
+            username = hasLogin ? await Store.GetValueAsync(FoundryAccount.UsernameSecret) : null;
+        }
+        catch (SecretUnreadableException)
+        {
+            username = null;
+        }
+
+        loaded = true;
+    }
+
+    private void StartEdit()
+    {
+        form.Username = username ?? "";
+        form.Password = "";
+        form.PasswordRequired = !hasLogin;
+        message = null;
+        editing = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (form.PasswordRequired && string.IsNullOrEmpty(form.Password))
+        {
+            (message, failed) = ("Enter the password.", true);
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            await Store.SetAsync(FoundryAccount.UsernameSecret, form.Username.Trim());
+            if (!string.IsNullOrEmpty(form.Password))
+            {
+                await Store.SetAsync(FoundryAccount.PasswordSecret, form.Password);
+            }
+
+            (message, failed) = ("Login saved.", false);
+            editing = false;
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            (message, failed) = (VaultErrors.Describe(ex, "The login couldn't be saved.", "The login couldn't be saved."), true);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RemoveAsync()
+    {
+        busy = true;
+        try
+        {
+            await Store.DeleteAsync(FoundryAccount.UsernameSecret);
+            await Store.DeleteAsync(FoundryAccount.PasswordSecret);
+            (message, failed) = ("Login removed.", false);
+            confirmRemove = false;
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            (message, failed) = (VaultErrors.Describe(ex, "", "The login couldn't be removed."), true);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private sealed class AccountForm
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the username or email.")]
+        [System.ComponentModel.DataAnnotations.StringLength(254)]
+        public string Username { get; set; } = "";
+
+        public string Password { get; set; } = "";
+
+        public bool PasswordRequired { get; set; }
+    }
+}
