@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Planetarium.Core.Domain;
+using Planetarium.Core.Instances;
 using Planetarium.Core.Repositories;
 
 namespace Planetarium.Data.Repositories.Linq;
@@ -70,10 +72,38 @@ public sealed class LinqVaultRepository(IDbContextFactory<PlanetariumDbContext> 
                 : r.System is not null ? SecretUse.AdminKey
                 : r.Destination is not null ? SecretUse.DestinationCredentials
                 : r.Target is not null ? SecretUse.NotificationTarget
+                : r.Name is FoundryAccount.UsernameSecret or FoundryAccount.PasswordSecret ? SecretUse.FoundryAccount
                 : null;
             return new SecretSummary(r.Name, DateTime.SpecifyKind(r.UpdatedUtc, DateTimeKind.Utc), use,
-                r.Licence ?? r.System ?? r.Destination ?? r.Target);
+                r.Licence ?? r.System ?? r.Destination ?? r.Target
+                ?? (use == SecretUse.FoundryAccount ? "foundryvtt.com" : null));
         }).ToList();
         return new PagedResult<SecretSummary>(items, total, page, pageSize);
+    }
+
+    public async Task<int> AddLicenceAsync(NewLicence licence, CancellationToken ct = default)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
+        var now = DateTime.UtcNow;
+        var row = new Licence { Label = licence.Label, KeySecret = licence.Key.Name, CreatedUtc = now };
+        db.Secrets.Add(new Secret { Name = licence.Key.Name, ValueEncrypted = licence.Key.ValueEncrypted, UpdatedUtc = now });
+        db.Licences.Add(row);
+        await db.SaveChangesAsync(ct); // one transaction; EF inserts the secret first (foreign key)
+        return row.Id;
+    }
+
+    public async Task<bool> DeleteLicenceAsync(int id, CancellationToken ct = default)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
+        var licence = await db.Licences.FindAsync([id], ct);
+        if (licence is null)
+        {
+            return false;
+        }
+
+        db.Licences.Remove(licence);
+        db.Secrets.Remove(new Secret { Name = licence.KeySecret, ValueEncrypted = "" });
+        await db.SaveChangesAsync(ct); // one transaction; EF deletes the licence before its secret
+        return true;
     }
 }

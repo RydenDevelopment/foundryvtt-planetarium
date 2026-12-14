@@ -737,6 +737,56 @@ public abstract class RepositoryTestBase : IAsyncLifetime
             () => SecretValues.GetValueAsync("demo/licence/main"));
         Assert.DoesNotContain("DEMO-NOT-A-REAL-SECRET", error.Message);
     }
+
+    [SkippableFact]
+    public async Task A_licence_is_added_with_its_key_in_one_transaction()
+    {
+        var id = await Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("Main licence key", "AAAA-BBBB")));
+
+        var licence = Assert.Single((await Vault.GetLicencesAsync(1, 10)).Items);
+        Assert.Equal((id, "Main licence", "Main licence key"), (licence.Id, licence.Label, licence.KeySecret));
+        Assert.Equal("AAAA-BBBB", await SecretValues.GetValueAsync("Main licence key"));
+
+        // Same label: the licence insert fails, so the secret inserted before it is rolled back too.
+        var error = await Assert.ThrowsAnyAsync<Exception>(() =>
+            Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("Other key", "CCCC"))));
+        Assert.Equal(ConstraintViolation.Duplicate, DbConstraint.Classify(error));
+        Assert.Null(await Secrets.GetByIdAsync("Other key"));
+    }
+
+    [SkippableFact]
+    public async Task A_licence_in_use_is_not_deleted_and_an_unused_one_goes_with_its_key()
+    {
+        var id = await Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("Main licence key", "AAAA")));
+        var system = NewInstance("frostmaiden");
+        system.LicenceId = id;
+        await Instances.AddAsync(system);
+
+        var inUse = await Assert.ThrowsAnyAsync<Exception>(() => Vault.DeleteLicenceAsync(id));
+        Assert.Equal(ConstraintViolation.ForeignKey, DbConstraint.Classify(inUse));
+        Assert.Single((await Vault.GetLicencesAsync(1, 10)).Items);
+        var keyInUse = await Assert.ThrowsAnyAsync<Exception>(() => SecretValues.DeleteAsync("Main licence key"));
+        Assert.Equal(ConstraintViolation.ForeignKey, DbConstraint.Classify(keyInUse));
+
+        system.LicenceId = null;
+        await Instances.UpdateAsync(system);
+        Assert.True(await Vault.DeleteLicenceAsync(id));
+        Assert.False(await Vault.DeleteLicenceAsync(id));
+        Assert.Empty((await Vault.GetLicencesAsync(1, 10)).Items);
+        Assert.Null(await Secrets.GetByIdAsync("Main licence key"));
+    }
+
+    [SkippableFact]
+    public async Task The_foundry_login_is_listed_as_the_foundry_account()
+    {
+        await SecretValues.SetAsync(Planetarium.Core.Instances.FoundryAccount.UsernameSecret, "gm@example.com");
+        await SecretValues.SetAsync(Planetarium.Core.Instances.FoundryAccount.PasswordSecret, "hunter2");
+
+        var page = await Vault.GetSecretsAsync(1, 10);
+
+        Assert.All(page.Items, s => Assert.Equal((SecretUse.FoundryAccount, "foundryvtt.com"), (s.Use!.Value, s.UsedBy)));
+        Assert.Equal(2, page.TotalCount);
+    }
 }
 
 public sealed class SqlRepositoryTests() : RepositoryTestBase(QueryMode.Sql);

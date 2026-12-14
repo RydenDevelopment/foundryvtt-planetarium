@@ -12,6 +12,17 @@ public interface IVaultRepository
 
     /// <summary>One page of secrets by name, each with what uses it. Never the value.</summary>
     Task<PagedResult<SecretSummary>> GetSecretsAsync(int page, int pageSize, CancellationToken ct = default);
+
+    /// <summary>Adds a licence and the secret that holds its key, in one transaction.</summary>
+    /// <returns>The new licence's id.</returns>
+    Task<int> AddLicenceAsync(NewLicence licence, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deletes a licence and the secret that holds its key, in one transaction. The database refuses while a
+    /// system uses the licence (ON DELETE RESTRICT); nothing is deleted then.
+    /// </summary>
+    /// <returns>False if there is no licence with that id.</returns>
+    Task<bool> DeleteLicenceAsync(int id, CancellationToken ct = default);
 }
 
 /// <param name="KeySecret">The name of the secret that holds the key.</param>
@@ -35,5 +46,5 @@ public sealed record LicensedSystem(int Id, string Name, bool Archived);
 /// <param name="UsedBy">The label or name of what uses it; null when nothing does.</param>
 public sealed record SecretSummary(string Name, DateTime UpdatedUtc, SecretUse? Use, string? UsedBy);
 
-/// <summary>The tables that keep a key in <c>secrets</c>.</summary>
-public enum SecretUse { LicenceKey, AdminKey, DestinationCredentials, NotificationTarget }
+/// <summary>What a secret is for: the tables that keep a key in <c>secrets</c>, or the foundryvtt.com login.</summary>
+public enum SecretUse { LicenceKey, AdminKey, DestinationCredentials, NotificationTarget, FoundryAccount }

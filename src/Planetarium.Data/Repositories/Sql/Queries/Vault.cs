@@ -37,6 +37,7 @@ public static class VaultQueries
     // One LEFT JOIN per table that keeps a key in secrets. Each of those columns is UNIQUE, so a secret
     // matches at most one row per table and the joins can't repeat a secret.
     // CASE names the table that matched; a secret nothing uses gets NULL (shown as unused).
+    // The foundryvtt.com login is two secrets with fixed names (FoundryAccount in C#), used by no table.
     // SET @Skip = 0;
     // SET @Take = 50;
     public static string Secrets => """
@@ -45,8 +46,11 @@ public static class VaultQueries
                     WHEN i.id IS NOT NULL THEN 'AdminKey'
                     WHEN d.id IS NOT NULL THEN 'DestinationCredentials'
                     WHEN t.id IS NOT NULL THEN 'NotificationTarget'
+                    WHEN s.name IN ('foundryvtt.com username', 'foundryvtt.com password') THEN 'FoundryAccount'
                END AS used_for,
-               COALESCE(l.label, i.name, d.name, t.name) AS used_by
+               COALESCE(l.label, i.name, d.name, t.name,
+                        CASE WHEN s.name IN ('foundryvtt.com username', 'foundryvtt.com password')
+                             THEN 'foundryvtt.com' END) AS used_by
         FROM secrets s
         LEFT JOIN licences l ON l.key_secret = s.name
         LEFT JOIN instances i ON i.admin_key_secret = s.name
@@ -54,5 +58,13 @@ public static class VaultQueries
         LEFT JOIN notification_targets t ON t.target_secret = s.name
         ORDER BY s.name
         LIMIT @Take OFFSET @Skip;
+        """;
+
+    // The secret that holds a licence's key, to delete it with the licence.
+    // SET @Id = 1;
+    public static string LicenceKeySecret => """
+        SELECT key_secret
+        FROM licences
+        WHERE id = @Id;
         """;
 }
