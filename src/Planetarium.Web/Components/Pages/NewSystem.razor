@@ -2,8 +2,12 @@
 @rendermode InteractiveServer
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.Extensions.Options
+@using Planetarium.Data
+@using Planetarium.Data.Security
 @using Planetarium.Docker
 @inject IInstanceRepository Instances
+@inject IVaultRepository VaultRepository
+@inject SecretStore Store
 @inject IInstanceProvisioner Provisioner
 @inject IFoundryCredentials CredentialSource
 @inject IFoundryVersions Versions
@@ -23,7 +27,10 @@ else if (created is not null)
 {
     <div class="alert alert-success new-system">
         <p class="mb-2"><strong>@form.Name</strong> is created and starting. Foundry downloads and installs itself first, which takes about a minute.</p>
-        <p class="mb-2">Then open it, accept Foundry's licence agreement and log in to the setup screen with the admin key.</p>
+        <p class="mb-2">
+            Then open it, accept Foundry's licence agreement and
+            @(form.AdminChoice == KeyChoice.None ? "open the setup screen." : "log in to the setup screen with the admin key.")
+        </p>
         <SystemLinks Hostname="@created.Hostname" PublishedPort="created.Port" />
         <a class="btn btn-sm btn-outline-secondary mt-3" href="systems">Back to Systems</a>
     </div>
@@ -35,7 +42,8 @@ else
 
         <div class="mb-3">
             <label class="form-label" for="name">Name</label>
-            <InputText id="name" class="form-control" @bind-Value="form.Name" placeholder="My campaign" disabled="@creating" />
+            <InputText id="name" class="form-control" @bind-Value="form.Name" @bind-Value:after="SuggestAdminKeyName"
+                       placeholder="My campaign" disabled="@creating" />
             <ValidationMessage For="() => form.Name" />
         </div>
 
@@ -65,15 +73,109 @@ else
             <InputText id="url" class="form-control" @bind-Value="form.ReleaseUrl" placeholder="https://r2.foundryvtt.com/releases/…" disabled="@creating" />
             <div class="form-text">
                 A timed URL from foundryvtt.com (Purchased Licenses, Node.js, Timed URL), for the same version.
-                @(credentials?.CanDownload == true ? "Leave empty to download with the saved login." : "Needed: no foundryvtt.com login is set up.")
+                @if (credentials?.CanDownload == true)
+                {
+                    <text>Leave empty to download with the login in the Vault.</text>
+                }
+                else
+                {
+                    <text>Needed: no foundryvtt.com login is saved. <a href="vault">Add one in the Vault</a> to skip this.</text>
+                }
             </div>
             <ValidationMessage For="() => form.ReleaseUrl" />
         </div>
 
-        <div class="mb-3 small">
-            <div>Licence key: @(string.IsNullOrWhiteSpace(credentials?.LicenceKey) ? "not set up, Foundry asks for one on first open" : "from the saved credentials")</div>
-            <div>Admin key: @(string.IsNullOrWhiteSpace(credentials?.AdminKey) ? "not set up, the setup screen has no password" : "from the saved credentials")</div>
-        </div>
+        <fieldset class="mb-3" disabled="@creating">
+            <legend class="form-label fs-6 mb-1">Licence</legend>
+            <InputRadioGroup @bind-Value="form.LicenceChoice">
+                <div class="form-check">
+                    <InputRadio id="licence-none" class="form-check-input" Value="KeyChoice.None" />
+                    <label class="form-check-label" for="licence-none">None: Foundry asks for one on first open</label>
+                </div>
+                <div class="form-check">
+                    <InputRadio id="licence-existing" class="form-check-input" Value="KeyChoice.Existing" disabled="@(licences.Count == 0)" />
+                    <label class="form-check-label" for="licence-existing">One from the Vault@(licences.Count == 0 ? " (none saved yet)" : "")</label>
+                </div>
+                <div class="form-check">
+                    <InputRadio id="licence-new" class="form-check-input" Value="KeyChoice.New" />
+                    <label class="form-check-label" for="licence-new">A new licence</label>
+                </div>
+            </InputRadioGroup>
+
+            @if (form.LicenceChoice == KeyChoice.Existing)
+            {
+                <InputSelect class="form-select mt-2" aria-label="Licence" @bind-Value="form.LicenceId">
+                    <option value="">Pick a licence</option>
+                    @foreach (var licence in licences)
+                    {
+                        <option value="@licence.Id">@licence.Label@(licence.Systems.Count > 0 ? $" (used by {string.Join(", ", licence.Systems.Select(s => s.Name))})" : "")</option>
+                    }
+                </InputSelect>
+                @if (SelectedLicence is { Systems.Count: > 0 })
+                {
+                    <div class="form-text text-warning">This licence is used already. Foundry lets only one server with the same licence run a world at a time.</div>
+                }
+            }
+            else if (form.LicenceChoice == KeyChoice.New)
+            {
+                <div class="row g-2 mt-1">
+                    <div class="col-sm-5">
+                        <InputText class="form-control" aria-label="Licence name" @bind-Value="form.LicenceLabel" placeholder="Licence name, e.g. Main licence" />
+                    </div>
+                    <div class="col-sm-7">
+                        <InputText type="password" class="form-control" aria-label="Licence key" @bind-Value="form.LicenceKey"
+                                   autocomplete="new-password" placeholder="Licence key" />
+                    </div>
+                </div>
+                <div class="form-text">Saved in the Vault, its key as <code>@NewLicenceKeyName</code>.</div>
+            }
+        </fieldset>
+
+        <fieldset class="mb-3" disabled="@creating">
+            <legend class="form-label fs-6 mb-1">Admin key</legend>
+            <InputRadioGroup @bind-Value="form.AdminChoice">
+                <div class="form-check">
+                    <InputRadio id="admin-none" class="form-check-input" Value="KeyChoice.None" />
+                    <label class="form-check-label" for="admin-none">None: Foundry's setup screen has no password</label>
+                </div>
+                <div class="form-check">
+                    <InputRadio id="admin-existing" class="form-check-input" Value="KeyChoice.Existing" disabled="@(adminKeys.Count == 0)" />
+                    <label class="form-check-label" for="admin-existing">The same as a key in the Vault@(adminKeys.Count == 0 ? " (none saved yet)" : "")</label>
+                </div>
+                <div class="form-check">
+                    <InputRadio id="admin-new" class="form-check-input" Value="KeyChoice.New" />
+                    <label class="form-check-label" for="admin-new">A new admin key</label>
+                </div>
+            </InputRadioGroup>
+
+            @if (form.AdminChoice == KeyChoice.Existing)
+            {
+                <InputSelect class="form-select mt-2" aria-label="Admin key to copy" @bind-Value="form.AdminSource">
+                    <option value="">Pick a key</option>
+                    @foreach (var key in adminKeys)
+                    {
+                        <option value="@key.Name">@key.Name@(key.UsedBy is null ? "" : $" ({key.UsedBy})")</option>
+                    }
+                </InputSelect>
+            }
+            else if (form.AdminChoice == KeyChoice.New)
+            {
+                <InputText type="password" class="form-control mt-2" aria-label="Admin key" @bind-Value="form.AdminValue"
+                           autocomplete="new-password" placeholder="Admin key" />
+            }
+
+            @if (form.AdminChoice != KeyChoice.None)
+            {
+                <div class="input-group input-group-sm mt-2">
+                    <span class="input-group-text">Saved in the Vault as</span>
+                    <InputText class="form-control" aria-label="Name of this system's admin key" @bind-Value="form.AdminKeyName"
+                               @bind-Value:after="() => adminKeyNameTouched = true" />
+                </div>
+                <div class="form-text">
+                    Each system keeps its own admin key@(form.AdminChoice == KeyChoice.Existing ? ": the value is copied, so changing one later doesn't change the other" : "").
+                </div>
+            }
+        </fieldset>
 
         @if (steps.Count > 0)
         {
@@ -105,6 +207,9 @@ else
     private string? defaultVersion;
     private bool versionsFromHub;
     private FoundryCredentials? credentials;
+    private List<LicenceSummary> licences = [];
+    private List<SecretSummary> adminKeys = [];
+    private bool adminKeyNameTouched;
     private readonly List<string> steps = [];
     private bool loaded;
     private bool creating;
@@ -114,6 +219,11 @@ else
     protected override async Task OnInitializedAsync()
     {
         credentials = await CredentialSource.GetAsync();
+        licences = [.. (await VaultRepository.GetLicencesAsync(1, Paging.MaxPageSize)).Items];
+        // Keys an admin key can be copied from: other systems' admin keys and keys nothing uses yet.
+        adminKeys = [.. (await VaultRepository.GetSecretsAsync(1, Paging.MaxPageSize)).Items
+            .Where(k => k.Use is null or SecretUse.AdminKey)];
+
         var published = await Versions.GetPublishedAsync();
         versionsFromHub = published.Count > 0;
 
@@ -126,6 +236,21 @@ else
             .Concat(defaultVersion is null ? [] : [defaultVersion])).ToList();
         form.Version = defaultVersion ?? versions.FirstOrDefault() ?? "";
         loaded = true;
+    }
+
+    private LicenceSummary? SelectedLicence => licences.FirstOrDefault(l => l.Id == form.LicenceId);
+
+    private string NewLicenceKeyName =>
+        $"{(string.IsNullOrWhiteSpace(form.LicenceLabel) ? "<licence name>" : form.LicenceLabel.Trim())} key";
+
+    // Suggests "<system name> admin key" until the user changes it themselves.
+    private void SuggestAdminKeyName()
+    {
+        if (!adminKeyNameTouched || string.IsNullOrWhiteSpace(form.AdminKeyName))
+        {
+            form.AdminKeyName = string.IsNullOrWhiteSpace(form.Name) ? "" : $"{form.Name.Trim()} admin key";
+            adminKeyNameTouched = false;
+        }
     }
 
     private async Task CreateAsync()
@@ -141,23 +266,41 @@ else
 
         try
         {
+            // Check the choices and read the keys before a server exists, so a mistake costs nothing.
+            var choice = await ResolveKeysAsync();
+            if (choice is null)
+            {
+                return;
+            }
+
+            var login = credentials ?? new FoundryCredentials(null, null, null, null);
             var request = new NewServerRequest(form.Version, Blank(form.Hostname), Blank(form.ReleaseUrl),
-                credentials ?? new FoundryCredentials(null, null, null, null));
+                login with { LicenceKey = choice.LicenceValue, AdminKey = choice.AdminValue });
             var server = await Provisioner.CreateAsync(request, progress);
 
-            await Instances.AddAsync(new Instance
+            await Instances.AddWithKeysAsync(new Instance
             {
                 Name = form.Name.Trim(),
                 ServiceName = server.ServiceName,
                 Hostname = Blank(form.Hostname),
                 FoundryVersion = form.Version,
                 Mode = InstanceMode.Dedicated,
-            });
+                LicenceId = choice.ExistingLicenceId,
+            }, choice.Keys);
             created = new Created(Blank(form.Hostname), server.Port);
         }
         catch (ProvisioningException ex)
         {
             error = ex.Message;
+        }
+        catch (SecretUnreadableException ex)
+        {
+            error = ex.Message;
+        }
+        catch (Exception ex) when (DbConstraint.Classify(ex) == ConstraintViolation.Duplicate)
+        {
+            error = "The server was created, but saving the system failed because a name was taken in the meantime. "
+                + "It is listed under Systems as a server Planetarium doesn't know yet.";
         }
         catch (Exception ex)
         {
@@ -169,7 +312,102 @@ else
         }
     }
 
+    private sealed record KeysChoice(string? LicenceValue, string? AdminValue, int? ExistingLicenceId, NewSystemKeys Keys);
+
+    /// <summary>
+    /// Checks the licence and admin-key choices and reads the values the server needs. Null, with
+    /// <see cref="error"/> set, if a choice is incomplete or a new name is taken.
+    /// </summary>
+    private async Task<KeysChoice?> ResolveKeysAsync()
+    {
+        string? licenceValue = null;
+        int? existingLicenceId = null;
+        NewLicence? newLicence = null;
+        switch (form.LicenceChoice)
+        {
+            case KeyChoice.Existing:
+                if (SelectedLicence is not { } licence)
+                {
+                    error = "Pick a licence, or choose None.";
+                    return null;
+                }
+
+                licenceValue = await Store.GetValueAsync(licence.KeySecret);
+                existingLicenceId = licence.Id;
+                break;
+
+            case KeyChoice.New:
+                var label = form.LicenceLabel?.Trim() ?? "";
+                if (label.Length == 0 || string.IsNullOrWhiteSpace(form.LicenceKey))
+                {
+                    error = "Enter the new licence's name and key.";
+                    return null;
+                }
+
+                if (label.Length > 100)
+                {
+                    error = "The licence name can be at most 100 characters.";
+                    return null;
+                }
+
+                if (licences.Any(l => string.Equals(l.Label, label, StringComparison.OrdinalIgnoreCase))
+                    || await Store.ExistsAsync(NewLicenceKeyName))
+                {
+                    error = $"A licence called {label} exists already. Pick another name, or choose it from the Vault.";
+                    return null;
+                }
+
+                licenceValue = form.LicenceKey!.Trim();
+                newLicence = new NewLicence(label, Store.Create(NewLicenceKeyName, licenceValue));
+                break;
+        }
+
+        string? adminValue = null;
+        Secret? newAdminKey = null;
+        if (form.AdminChoice != KeyChoice.None)
+        {
+            if (form.AdminChoice == KeyChoice.Existing)
+            {
+                if (string.IsNullOrEmpty(form.AdminSource))
+                {
+                    error = "Pick the key to copy, or choose None.";
+                    return null;
+                }
+
+                adminValue = await Store.GetValueAsync(form.AdminSource);
+            }
+            else if (string.IsNullOrEmpty(form.AdminValue))
+            {
+                error = "Enter the admin key.";
+                return null;
+            }
+            else
+            {
+                adminValue = form.AdminValue;
+            }
+
+            var name = form.AdminKeyName?.Trim() ?? "";
+            if (name.Length == 0 || name.Length > SecretStore.MaxNameLength)
+            {
+                error = $"Enter a name of at most {SecretStore.MaxNameLength} characters for this system's admin key.";
+                return null;
+            }
+
+            if (await Store.ExistsAsync(name) || newLicence?.Key.Name == name)
+            {
+                error = $"A key called {name} exists already. Pick another name for this system's admin key.";
+                return null;
+            }
+
+            newAdminKey = Store.Create(name, adminValue!);
+        }
+
+        return new KeysChoice(licenceValue, adminValue, existingLicenceId, new NewSystemKeys(newAdminKey, newLicence));
+    }
+
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private enum KeyChoice { None, Existing, New }
 
     private sealed class NewSystemModel
     {
@@ -185,5 +423,22 @@ else
 
         [Url(ErrorMessage = "Paste the whole download link, starting with https://.")]
         public string? ReleaseUrl { get; set; }
+
+        public KeyChoice LicenceChoice { get; set; }
+
+        public int? LicenceId { get; set; }
+
+        public string? LicenceLabel { get; set; }
+
+        public string? LicenceKey { get; set; }
+
+        public KeyChoice AdminChoice { get; set; }
+
+        /// <summary>The key whose value a new admin key copies.</summary>
+        public string? AdminSource { get; set; }
+
+        public string? AdminValue { get; set; }
+
+        public string? AdminKeyName { get; set; }
     }
 }
