@@ -144,7 +144,7 @@ Plan:
    GROUP BY report, VIEW) and the C# repositories that run them (Sql + Linq).
 3. Day 3: a small UI to demo it (Instances page with search and paging, Backups report) and the course
    report (application description, security: privileges, SQL injection, referential integrity).
-- Scope: all 13 tables get a schema and seed data; C# code only where the criteria need it
+- Scope: all 14 tables get a schema and seed data; C# code only where the criteria need it
   (instances, licences, worlds, backups). Events, notifications and schedules stay schema + seed only.
 - CI pipeline is postponed until after the deadline.
 
