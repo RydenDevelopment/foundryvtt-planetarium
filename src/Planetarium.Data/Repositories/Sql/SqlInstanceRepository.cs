@@ -55,6 +55,42 @@ public sealed class SqlInstanceRepository(IDbContextFactory<PlanetariumDbContext
         return new PagedResult<InstanceOverview>(items, total, page, pageSize);
     }
 
+    /// <summary>
+    /// INSERT the new admin-key secret, INSERT the new licence's secret and the licence, then INSERT the
+    /// instance pointing at them: one transaction, so a failed insert (a taken name) keeps none of them.
+    /// </summary>
+    public async Task<Instance> AddWithKeysAsync(Instance instance, NewSystemKeys keys, CancellationToken ct = default)
+    {
+        Timestamps.OnAdd(instance);
+        var now = instance.CreatedUtc;
+        await using var db = await ContextFactory.CreateDbContextAsync(ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        if (keys.AdminKey is { } adminKey)
+        {
+            await InsertSecretAsync(db, adminKey, now, ct);
+            instance.AdminKeySecret = adminKey.Name;
+        }
+
+        if (keys.Licence is { } licence)
+        {
+            await InsertSecretAsync(db, licence.Key, now, ct);
+            await db.Database.ExecuteSqlRawAsync(LicenceQueries.Insert,
+                [db.Param("@Label", licence.Label), db.Param("@KeySecret", licence.Key.Name), db.Param("@CreatedUtc", now)], ct);
+            instance.LicenceId = Convert.ToInt32(await db.ScalarAsync(Dialect.LastInsertIdSql, [], ct));
+        }
+
+        await db.Database.ExecuteSqlRawAsync(InstanceQueries.Insert, Parameters(db, InstanceQueries.Insert, instance), ct);
+        instance.Id = Convert.ToInt32(await db.ScalarAsync(Dialect.LastInsertIdSql, [], ct));
+
+        await transaction.CommitAsync(ct);
+        return instance;
+    }
+
+    private static Task<int> InsertSecretAsync(PlanetariumDbContext db, Secret secret, DateTime now, CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync(SecretQueries.Insert,
+            [db.Param("@Name", secret.Name), db.Param("@ValueEncrypted", secret.ValueEncrypted), db.Param("@UpdatedUtc", now)], ct);
+
     /// <summary>Clears the launch world, then deletes the instance, in one transaction.</summary>
     public override async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
     {

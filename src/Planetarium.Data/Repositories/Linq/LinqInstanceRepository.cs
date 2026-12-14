@@ -64,6 +64,32 @@ public sealed class LinqInstanceRepository(IDbContextFactory<PlanetariumDbContex
         return new PagedResult<InstanceOverview>(items, total, page, pageSize);
     }
 
+    /// <summary>The instance and its new keys in one SaveChanges, which EF runs as one transaction.</summary>
+    public async Task<Instance> AddWithKeysAsync(Instance instance, NewSystemKeys keys, CancellationToken ct = default)
+    {
+        Timestamps.OnAdd(instance);
+        var now = instance.CreatedUtc;
+        await using var db = await ContextFactory.CreateDbContextAsync(ct);
+
+        if (keys.AdminKey is { } adminKey)
+        {
+            db.Secrets.Add(new Secret { Name = adminKey.Name, ValueEncrypted = adminKey.ValueEncrypted, UpdatedUtc = now });
+            instance.AdminKeySecret = adminKey.Name;
+        }
+
+        if (keys.Licence is { } licence)
+        {
+            db.Secrets.Add(new Secret { Name = licence.Key.Name, ValueEncrypted = licence.Key.ValueEncrypted, UpdatedUtc = now });
+            // Linked through the navigation, so EF inserts the licence first and fills in LicenceId.
+            instance.Licence = new Licence { Label = licence.Label, KeySecret = licence.Key.Name, CreatedUtc = now };
+        }
+
+        db.Instances.Add(instance);
+        await db.SaveChangesAsync(ct);
+        instance.Licence = null; // keep the returned instance like AddAsync's: ids only
+        return instance;
+    }
+
     /// <summary>Clears the launch world, then deletes the instance, in one transaction.</summary>
     public override async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
     {

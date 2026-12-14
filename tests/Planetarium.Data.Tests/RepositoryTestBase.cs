@@ -787,6 +787,52 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Assert.All(page.Items, s => Assert.Equal((SecretUse.FoundryAccount, "foundryvtt.com"), (s.Use!.Value, s.UsedBy)));
         Assert.Equal(2, page.TotalCount);
     }
+
+    [SkippableFact]
+    public async Task A_system_is_added_with_a_new_admin_key_and_licence_in_one_transaction()
+    {
+        var keys = new NewSystemKeys(
+            SecretValues.Create("frostmaiden admin key", "s3cret"),
+            new NewLicence("Frost licence", SecretValues.Create("Frost licence key", "AAAA")));
+
+        var added = await Instances.AddWithKeysAsync(NewInstance("frostmaiden"), keys);
+
+        var saved = await Instances.GetByIdAsync(added.Id);
+        Assert.NotNull(saved);
+        Assert.Equal("frostmaiden admin key", saved.AdminKeySecret);
+        var licence = Assert.Single((await Vault.GetLicencesAsync(1, 10)).Items);
+        Assert.Equal((saved.LicenceId, "Frost licence", "frostmaiden"), ((int?)licence.Id, licence.Label, Assert.Single(licence.Systems).Name));
+        Assert.Equal("s3cret", await SecretValues.GetValueAsync("frostmaiden admin key"));
+    }
+
+    [SkippableFact]
+    public async Task A_system_that_fails_to_insert_keeps_none_of_its_new_keys()
+    {
+        await Instances.AddAsync(NewInstance("frostmaiden"));
+        var keys = new NewSystemKeys(
+            SecretValues.Create("second admin key", "s3cret"),
+            new NewLicence("Second licence", SecretValues.Create("Second licence key", "AAAA")));
+
+        // Same service name: the instance insert, the last one, fails.
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Instances.AddWithKeysAsync(NewInstance("frostmaiden", "Other"), keys));
+
+        Assert.Equal(ConstraintViolation.Duplicate, DbConstraint.Classify(error));
+        Assert.Empty((await Vault.GetLicencesAsync(1, 10)).Items);
+        Assert.Empty((await Vault.GetSecretsAsync(1, 10)).Items);
+    }
+
+    [SkippableFact]
+    public async Task A_system_can_use_an_existing_licence_without_new_keys()
+    {
+        var licenceId = await Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("Main licence key", "AAAA")));
+        var system = NewInstance("frostmaiden");
+        system.LicenceId = licenceId;
+
+        var added = await Instances.AddWithKeysAsync(system, new NewSystemKeys());
+
+        Assert.Equal(licenceId, (await Instances.GetByIdAsync(added.Id))!.LicenceId);
+        Assert.Single((await Vault.GetSecretsAsync(1, 10)).Items);
+    }
 }
 
 public sealed class SqlRepositoryTests() : RepositoryTestBase(QueryMode.Sql);
