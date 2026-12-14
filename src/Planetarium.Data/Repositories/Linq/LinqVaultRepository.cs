@@ -86,7 +86,8 @@ public sealed class LinqVaultRepository(IDbContextFactory<PlanetariumDbContext> 
         (page, pageSize) = Paging.Normalize(page, pageSize);
         await using var db = await contextFactory.CreateDbContextAsync(ct);
 
-        var keys = db.Secrets.Where(s => !db.Licences.Any(l => l.KeySecret == s.Name));
+        var keys = db.Secrets.Where(s => !db.Licences.Any(l => l.KeySecret == s.Name)
+            && s.Name != FoundryAccount.UsernameSecret && s.Name != FoundryAccount.PasswordSecret);
         var total = await keys.CountAsync(ct);
         var rows = await (
                 from s in keys
@@ -113,10 +114,9 @@ public sealed class LinqVaultRepository(IDbContextFactory<PlanetariumDbContext> 
             SecretUse? use = r.System is not null ? SecretUse.AdminKey
                 : r.Destination is not null ? SecretUse.DestinationCredentials
                 : r.Target is not null ? SecretUse.NotificationTarget
-                : r.Name is FoundryAccount.UsernameSecret or FoundryAccount.PasswordSecret ? SecretUse.FoundryAccount
                 : null;
             return new SecretSummary(r.Name, DateTime.SpecifyKind(r.UpdatedUtc, DateTimeKind.Utc), use,
-                r.System ?? r.Destination ?? r.Target ?? (use == SecretUse.FoundryAccount ? "foundryvtt.com" : null));
+                r.System ?? r.Destination ?? r.Target);
         }).ToList();
         return new PagedResult<SecretSummary>(items, total, page, pageSize);
     }

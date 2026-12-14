@@ -14,8 +14,8 @@ public interface IVaultRepository
     Task<PagedResult<SecretSummary>> GetSecretsAsync(int page, int pageSize, CancellationToken ct = default);
 
     /// <summary>
-    /// One page of keys by name, each with what uses it: every secret except licence keys, which the
-    /// licence list holds. Never the value.
+    /// One page of keys by name, each with what uses it: every secret except licence keys (the licence
+    /// list holds them) and the foundryvtt.com login (its own section). Never the value.
     /// </summary>
     Task<PagedResult<SecretSummary>> GetKeysAsync(int page, int pageSize, CancellationToken ct = default);
 

@@ -13,9 +13,9 @@
         }
     </div>
     <p class="small text-body-secondary">
-        Admin keys for signing in to Foundry servers, and the other logins Planetarium keeps encrypted, each
-        marked with what it is for. Licence keys are kept with their licence above. Values can be replaced,
-        never shown.
+        Admin keys for signing in to Foundry servers, and other logins Planetarium keeps encrypted, each
+        marked with what it is for. Licence keys and the foundryvtt.com login are kept above. Values can be
+        replaced, never shown.
     </p>
 
     @if (adding)
@@ -232,7 +232,6 @@
         SecretUse.AdminKey => "Server admin key",
         SecretUse.DestinationCredentials => "Backup storage login",
         SecretUse.NotificationTarget => "Notification address",
-        SecretUse.FoundryAccount => "Foundry account",
         _ => use.ToString(),
     };
 

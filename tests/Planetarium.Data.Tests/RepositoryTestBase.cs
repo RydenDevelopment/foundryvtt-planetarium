@@ -789,7 +789,7 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     }
 
     [SkippableFact]
-    public async Task Keys_leave_out_licence_keys_and_say_what_uses_the_rest()
+    public async Task Keys_leave_out_licence_keys_and_the_foundry_login()
     {
         await Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("licence/Main licence", "AAAA")));
         await SecretValues.SetAsync(Planetarium.Core.Instances.FoundryAccount.UsernameSecret, "gm@example.com");
@@ -798,11 +798,10 @@ public abstract class RepositoryTestBase : IAsyncLifetime
 
         var page = await Vault.GetKeysAsync(1, 10);
 
-        Assert.Equal(3, page.TotalCount);
+        Assert.Equal(2, page.TotalCount);
         Assert.Equal(
             [("Frostmaiden", (SecretUse?)SecretUse.AdminKey, (string?)"frostmaiden"),
-             ("Main admin password", null, null),
-             (Planetarium.Core.Instances.FoundryAccount.UsernameSecret, SecretUse.FoundryAccount, "foundryvtt.com")],
+             ("Main admin password", null, null)],
             page.Items.Select(k => (k.Name, k.Use, k.UsedBy)));
     }
 
@@ -837,6 +836,25 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Assert.Equal(ConstraintViolation.Duplicate, DbConstraint.Classify(error));
         Assert.Empty((await Vault.GetLicencesAsync(1, 10)).Items);
         Assert.Empty((await Vault.GetSecretsAsync(1, 10)).Items);
+    }
+
+    [SkippableFact]
+    public async Task A_system_takes_an_unused_admin_key_and_a_used_one_is_refused()
+    {
+        await SecretValues.AddAsync("Main admin password", "s3cret");
+        var first = NewInstance("frostmaiden");
+        first.AdminKeySecret = "Main admin password";
+
+        await Instances.AddWithKeysAsync(first, new NewSystemKeys());
+
+        var keys = await Vault.GetKeysAsync(1, 10);
+        Assert.Equal((SecretUse.AdminKey, "frostmaiden"), (Assert.Single(keys.Items).Use!.Value, keys.Items[0].UsedBy));
+
+        // Each system has its own admin key (unique key): a second system can't point at the same one.
+        var second = NewInstance("strahd");
+        second.AdminKeySecret = "Main admin password";
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Instances.AddWithKeysAsync(second, new NewSystemKeys()));
+        Assert.Equal(ConstraintViolation.Duplicate, DbConstraint.Classify(error));
     }
 
     [SkippableFact]
