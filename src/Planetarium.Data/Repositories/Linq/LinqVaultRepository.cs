@@ -81,28 +81,43 @@ public sealed class LinqVaultRepository(IDbContextFactory<PlanetariumDbContext> 
         return new PagedResult<SecretSummary>(items, total, page, pageSize);
     }
 
-    public async Task<PagedResult<SecretSummary>> GetAdminKeysAsync(int page, int pageSize, CancellationToken ct = default)
+    public async Task<PagedResult<SecretSummary>> GetKeysAsync(int page, int pageSize, CancellationToken ct = default)
     {
         (page, pageSize) = Paging.Normalize(page, pageSize);
         await using var db = await contextFactory.CreateDbContextAsync(ct);
 
-        var adminKeys = db.Secrets.Where(s =>
-            !db.Licences.Any(l => l.KeySecret == s.Name)
-            && !db.BackupDestinations.Any(d => d.CredentialsSecret == s.Name)
-            && !db.NotificationTargets.Any(t => t.TargetSecret == s.Name)
-            && s.Name != FoundryAccount.UsernameSecret && s.Name != FoundryAccount.PasswordSecret);
-
-        var total = await adminKeys.CountAsync(ct);
+        var keys = db.Secrets.Where(s => !db.Licences.Any(l => l.KeySecret == s.Name));
+        var total = await keys.CountAsync(ct);
         var rows = await (
-                from s in adminKeys
+                from s in keys
                 join i in db.Instances on s.Name equals i.AdminKeySecret into isys
                 from i in isys.DefaultIfEmpty()
+                join d in db.BackupDestinations on s.Name equals d.CredentialsSecret into ds
+                from d in ds.DefaultIfEmpty()
+                join t in db.NotificationTargets on s.Name equals t.TargetSecret into ts
+                from t in ts.DefaultIfEmpty()
                 orderby s.Name
-                select new { s.Name, s.UpdatedUtc, System = i != null ? i.Name : null })
+                select new
+                {
+                    s.Name,
+                    s.UpdatedUtc,
+                    System = i != null ? i.Name : null,
+                    Destination = d != null ? d.Name : null,
+                    Target = t != null ? t.Name : null,
+                })
             .Skip(Paging.Skip(page, pageSize)).Take(pageSize)
             .ToListAsync(ct);
-        var items = rows.Select(r => new SecretSummary(r.Name, DateTime.SpecifyKind(r.UpdatedUtc, DateTimeKind.Utc),
-            r.System is null ? null : SecretUse.AdminKey, r.System)).ToList();
+
+        var items = rows.Select(r =>
+        {
+            SecretUse? use = r.System is not null ? SecretUse.AdminKey
+                : r.Destination is not null ? SecretUse.DestinationCredentials
+                : r.Target is not null ? SecretUse.NotificationTarget
+                : r.Name is FoundryAccount.UsernameSecret or FoundryAccount.PasswordSecret ? SecretUse.FoundryAccount
+                : null;
+            return new SecretSummary(r.Name, DateTime.SpecifyKind(r.UpdatedUtc, DateTimeKind.Utc), use,
+                r.System ?? r.Destination ?? r.Target ?? (use == SecretUse.FoundryAccount ? "foundryvtt.com" : null));
+        }).ToList();
         return new PagedResult<SecretSummary>(items, total, page, pageSize);
     }
 

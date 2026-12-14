@@ -52,17 +52,17 @@ public sealed class SqlVaultRepository(IDbContextFactory<PlanetariumDbContext> c
         return new PagedResult<SecretSummary>(items, total, page, pageSize);
     }
 
-    public async Task<PagedResult<SecretSummary>> GetAdminKeysAsync(int page, int pageSize, CancellationToken ct = default)
+    public async Task<PagedResult<SecretSummary>> GetKeysAsync(int page, int pageSize, CancellationToken ct = default)
     {
         (page, pageSize) = Paging.Normalize(page, pageSize);
         await using var db = await contextFactory.CreateDbContextAsync(ct);
 
-        var total = Convert.ToInt32(await db.ScalarAsync(VaultQueries.AdminKeyCount, [], ct));
-        var items = await db.ReadAsync(VaultQueries.AdminKeys, PageParams(db, page, pageSize), r =>
-        {
-            var system = r.GetNullableString("used_by");
-            return new SecretSummary((string)r["name"], Utc(r["updated_utc"]), system is null ? null : SecretUse.AdminKey, system);
-        }, ct);
+        var total = Convert.ToInt32(await db.ScalarAsync(VaultQueries.KeyCount, [], ct));
+        var items = await db.ReadAsync(VaultQueries.Keys, PageParams(db, page, pageSize), r => new SecretSummary(
+            (string)r["name"],
+            Utc(r["updated_utc"]),
+            r.GetNullableString("used_for") is { } use ? Enum.Parse<SecretUse>(use) : null,
+            r.GetNullableString("used_by")), ct);
         return new PagedResult<SecretSummary>(items, total, page, pageSize);
     }
 
