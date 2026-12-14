@@ -73,9 +73,10 @@ plain text anywhere else.
 How (built 2026-12-14): Planetarium encrypts each value with ASP.NET Core Data Protection before the
 INSERT, so `value_encrypted` holds only ciphertext and the database never sees a plain value. The
 encryption keys are a key ring in Planetarium's data volume (`/app/data/keys`), not in the database: a
-copy of the database alone can't be read. The secret's `name` is chosen by the user (for example
-"Main admin password"); the foundryvtt.com login is the only pair with fixed names
-(`foundryvtt.com username`, `foundryvtt.com password`).
+copy of the database alone can't be read. A key's `name` is the one the user types (for example
+"Main admin password"). A licence's key is named after the licence (`licence/<label>`) and only shown
+through its licence; the foundryvtt.com login has fixed names (`foundryvtt.com username`,
+`foundryvtt.com password`).
 
 ### Settings
 
