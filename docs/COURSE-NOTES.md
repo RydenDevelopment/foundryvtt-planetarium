@@ -1,5 +1,7 @@
 # Course notes: where the SQL is and how to run it
 
+Which file, query and test meets each course criterion: [COURSE-CRITERIA.md](COURSE-CRITERIA.md).
+
 Planetarium can run every database query as hand-written SQL (for the course) or as EF Core LINQ.
 The switch is `Storage:QueryMode` in `src/Planetarium.Web/appsettings.json`:
 
