@@ -72,8 +72,8 @@
                                     }
                                 }
                             </td>
-                            <td class="nowrap">@When(licence.KeyUpdatedUtc)</td>
-                            <td class="nowrap">@When(licence.CreatedUtc)</td>
+                            <td class="nowrap">@Format.Date(licence.KeyUpdatedUtc)</td>
+                            <td class="nowrap">@Format.Date(licence.CreatedUtc)</td>
                         </tr>
                     }
                 </tbody>
@@ -134,7 +134,7 @@
                                 }
                             </td>
                             <td>@secret.UsedBy</td>
-                            <td class="nowrap">@When(secret.UpdatedUtc)</td>
+                            <td class="nowrap">@Format.Date(secret.UpdatedUtc)</td>
                         </tr>
                     }
                 </tbody>
@@ -171,6 +171,4 @@
         SecretUse.NotificationTarget => "Notification address",
         _ => use.ToString(),
     };
-
-    private static string When(DateTime utc) => utc.ToLocalTime().ToString("yyyy-MM-dd");
 }
