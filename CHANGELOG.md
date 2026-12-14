@@ -20,8 +20,8 @@ All notable changes to FoundryVTT Planetarium. The format follows
   and every key Planetarium keeps with what it is for. Values are never shown.
   Add, rename and delete licences (with their key), add keys, replace a key's value and delete unused
   keys, and save the foundryvtt.com login new servers download Foundry with.
-- **New system** picks a licence and an admin key: none, one from the Vault, or a new one saved in the
-  Vault. An admin key taken from the Vault is copied, so each system keeps its own.
+- **New system** picks a licence and an admin key. An unused one from the Vault is suggested, else a new
+  one. Sharing another system's licence, or copying its admin key into a new key, has to be picked on purpose.
 - **Backups:** the backup history, newest first, filtered by system, with each backup's world, size,
   who started it and how its copies stand; the backup schedules; and the destinations with what they store.
 - **Event log:** the events, newest first, with severity, system, type and message, 25 per page.
