@@ -62,6 +62,7 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Events = services.GetRequiredService<IEventRepository>();
         Vault = services.GetRequiredService<IVaultRepository>();
         BackupsRepository = services.GetRequiredService<IBackupRepository>();
+        SecretValues = services.GetRequiredService<Planetarium.Data.Security.SecretStore>();
     }
 
     protected IInstanceRepository Instances { get; }
@@ -83,6 +84,8 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     protected IVaultRepository Vault { get; }
 
     protected IBackupRepository BackupsRepository { get; }
+
+    protected Planetarium.Data.Security.SecretStore SecretValues { get; }
 
     // Migrate also creates the MySQL test database.
     public async Task InitializeAsync() => await services.MigratePlanetariumDatabaseAsync();
@@ -708,6 +711,31 @@ public abstract class RepositoryTestBase : IAsyncLifetime
                     null, true, 77, 0, 89_078_402_881, 6),
             ],
             page.Items);
+    }
+
+    [SkippableFact]
+    public async Task Secret_values_are_stored_encrypted_and_read_back_in_plain_text()
+    {
+        await SecretValues.AddAsync("Main admin password", "correct horse battery staple");
+
+        var stored = await Secrets.GetByIdAsync("Main admin password");
+        Assert.NotNull(stored);
+        Assert.DoesNotContain("horse", stored.ValueEncrypted);
+        Assert.Equal("correct horse battery staple", await SecretValues.GetValueAsync("Main admin password"));
+
+        await SecretValues.SetAsync("Main admin password", "new value");
+        Assert.Equal("new value", await SecretValues.GetValueAsync("Main admin password"));
+        Assert.Null(await SecretValues.GetValueAsync("missing"));
+    }
+
+    [SkippableFact]
+    public async Task A_value_Planetarium_did_not_encrypt_is_reported_as_unreadable()
+    {
+        await Demo.LoadAsync();
+
+        var error = await Assert.ThrowsAsync<Planetarium.Data.Security.SecretUnreadableException>(
+            () => SecretValues.GetValueAsync("demo/licence/main"));
+        Assert.DoesNotContain("DEMO-NOT-A-REAL-SECRET", error.Message);
     }
 }
 

@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Planetarium.Core.Domain;
 using Planetarium.Core.Repositories;
+using Planetarium.Core.Security;
+using Planetarium.Data.Security;
 using Planetarium.Data.Repositories.Linq;
 using Planetarium.Data.Repositories.Sql;
 using Planetarium.Data.Repositories.Sql.Queries;
@@ -88,6 +90,12 @@ public static class DependencyInjection
         // so its extra rules (such as the delete transactions) always apply.
         services.AddSingleton<IRepository<Instance, int>>(sp => sp.GetRequiredService<IInstanceRepository>());
         services.AddSingleton<IRepository<World, int>>(sp => sp.GetRequiredService<IWorldRepository>());
+
+        // Secret values are encrypted with Data Protection. The app (Program.cs) keeps the key ring in
+        // the data volume; without that call (e.g. in tests) the default key location is used.
+        services.AddDataProtection();
+        services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
+        services.AddSingleton<SecretStore>();
 
         // Course demo data (temporary, see Demo/DemoData.cs).
 
