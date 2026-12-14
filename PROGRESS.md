@@ -221,7 +221,11 @@ Plan:
    uploading its build cache after the push and was cancelled; `bugfix/publish-cache` caps the cache
    upload (5 min, errors ignored) and the build step (30 min).
    Release 0.5.1 (2026-12-14) checks that fix: PR into `main`, then tag `v0.5.1`, then merge back.
-7. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
+7. Last check before handing in (2026-12-14), `bugfix/docs-match-app`: schema files match the
+   migrations, 195/195 data tests on SQLite and MySQL 8.4. Docs fixed where they no longer matched the app
+   (Keys query, Vault not read-only, server creation, 14 tables), and a "Known limitations" table added to
+   COURSE-CRITERIA.md (a draft to reword before handing in).
+8. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
 
 ## Later (to-do)
