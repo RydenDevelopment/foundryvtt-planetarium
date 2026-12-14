@@ -1,0 +1,14 @@
+@* Stands in for a secret value, which Planetarium never shows. Optionally names the secret it is kept in. *@
+<span class="key-hidden" title="Stored encrypted, never shown">
+    <span aria-hidden="true">••••••••</span>
+    <span class="visually-hidden">Hidden</span>
+</span>
+@if (SecretName is not null)
+{
+    <code class="ms-2 small">@SecretName</code>
+}
+
+@code {
+    /// <summary>The name of the secret that holds the value, if it should be shown.</summary>
+    [Parameter] public string? SecretName { get; set; }
+}

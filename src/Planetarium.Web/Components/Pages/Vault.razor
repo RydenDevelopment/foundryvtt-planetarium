@@ -1,4 +1,176 @@
 @page "/vault"
+@rendermode InteractiveServer
+@inject IVaultRepository VaultRepository
 
-<ComingSoon Title="Vault" Subtitle="Licences and keys"
-            Description="Your Foundry licence keys and other secrets, stored encrypted, and which system uses which licence." />
+<PageTitle>Vault · Planetarium</PageTitle>
+
+<h1>Vault</h1>
+<p class="page-subtitle">Licences and keys. Keys are stored encrypted and never shown.</p>
+
+<section class="data-section" aria-labelledby="licences-title">
+    <div class="section-header">
+        <h2 class="h5" id="licences-title">Licences</h2>
+        @* Add licence goes here once licences can be added. *@
+    </div>
+    <p class="small text-body-secondary">
+        Foundry licences and the systems they are assigned to. Foundry lets only one server with the same
+        licence run a world at a time.
+    </p>
+
+    @if (licences is null)
+    {
+        <p class="text-body-secondary">Loading…</p>
+    }
+    else if (licences.TotalCount == 0)
+    {
+        <p class="text-body-secondary">No licences yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Licence</th>
+                        <th scope="col">Key</th>
+                        <th scope="col">Used by</th>
+                        <th scope="col">Key set</th>
+                        <th scope="col">Added</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var licence in licences.Items)
+                    {
+                        <tr @key="licence.Id">
+                            <td>
+                                @licence.Label
+                                @if (licence.IsShared)
+                                {
+                                    <span class="badge text-bg-warning ms-1" title="Used by more than one system">Shared</span>
+                                }
+                            </td>
+                            <td><KeyHidden SecretName="@licence.KeySecret" /></td>
+                            <td>
+                                @if (licence.Systems.Count == 0)
+                                {
+                                    <span class="text-body-secondary">Not assigned</span>
+                                }
+                                else
+                                {
+                                    @for (var n = 0; n < licence.Systems.Count; n++)
+                                    {
+                                        var system = licence.Systems[n];
+                                        @if (n > 0)
+                                        {
+                                            <span>, </span>
+                                        }
+                                        <span>@system.Name</span>
+                                        @if (system.Archived)
+                                        {
+                                            <span class="badge text-bg-secondary ms-1">archived</span>
+                                        }
+                                    }
+                                }
+                            </td>
+                            <td class="nowrap">@When(licence.KeyUpdatedUtc)</td>
+                            <td class="nowrap">@When(licence.CreatedUtc)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (licences is not null)
+    {
+        <Pager Result="licences" Singular="licence" Plural="licences" OnPage="LoadLicencesAsync" />
+    }
+</section>
+
+<section class="data-section" aria-labelledby="keys-title">
+    <div class="section-header">
+        <h2 class="h5" id="keys-title">Keys</h2>
+        @* Add key goes here once keys can be added. *@
+    </div>
+    <p class="small text-body-secondary">
+        Everything Planetarium keeps encrypted: licence keys, server admin keys, backup storage credentials
+        and notification addresses.
+    </p>
+
+    @if (secrets is null)
+    {
+        <p class="text-body-secondary">Loading…</p>
+    }
+    else if (secrets.TotalCount == 0)
+    {
+        <p class="text-body-secondary">No keys yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Value</th>
+                        <th scope="col">Used for</th>
+                        <th scope="col">Used by</th>
+                        <th scope="col">Last set</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var secret in secrets.Items)
+                    {
+                        <tr @key="secret.Name">
+                            <td><code>@secret.Name</code></td>
+                            <td><KeyHidden /></td>
+                            <td>
+                                @if (secret.Use is { } use)
+                                {
+                                    @UseLabel(use)
+                                }
+                                else
+                                {
+                                    <span class="badge text-bg-secondary">Unused</span>
+                                }
+                            </td>
+                            <td>@secret.UsedBy</td>
+                            <td class="nowrap">@When(secret.UpdatedUtc)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (secrets is not null)
+    {
+        <Pager Result="secrets" Singular="key" Plural="keys" OnPage="LoadSecretsAsync" />
+    }
+</section>
+
+@code {
+    private const int PageSize = 25;
+
+    private PagedResult<LicenceSummary>? licences;
+    private PagedResult<SecretSummary>? secrets;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLicencesAsync(1);
+        await LoadSecretsAsync(1);
+    }
+
+    private async Task LoadLicencesAsync(int page) => licences = await VaultRepository.GetLicencesAsync(page, PageSize);
+
+    private async Task LoadSecretsAsync(int page) => secrets = await VaultRepository.GetSecretsAsync(page, PageSize);
+
+    private static string UseLabel(SecretUse use) => use switch
+    {
+        SecretUse.LicenceKey => "Licence key",
+        SecretUse.AdminKey => "Server admin key",
+        SecretUse.DestinationCredentials => "Backup storage login",
+        SecretUse.NotificationTarget => "Notification address",
+        _ => use.ToString(),
+    };
+
+    private static string When(DateTime utc) => utc.ToLocalTime().ToString("yyyy-MM-dd");
+}
