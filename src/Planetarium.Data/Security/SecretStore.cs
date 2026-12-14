@@ -33,6 +33,25 @@ public sealed class SecretStore(IRepository<Secret, string> secrets, ISecretProt
         await secrets.GetByIdAsync(name, ct) is not null;
 
     /// <summary>A new secret with this name, encrypted, ready to insert (for transactions that add one).</summary>
+    /// <summary>
+    /// The secret name for a new licence's key: <c>licence/&lt;label&gt;</c>, never shown in the UI. If that
+    /// name is taken (a licence renamed since), a number is added: <c>licence/Main (2)</c>.
+    /// </summary>
+    public async Task<string> LicenceKeyNameAsync(string label, CancellationToken ct = default)
+    {
+        const string prefix = "licence/";
+        for (var n = 1; ; n++)
+        {
+            var suffix = n == 1 ? "" : $" ({n})";
+            var room = MaxNameLength - prefix.Length - suffix.Length;
+            var name = prefix + (label.Length > room ? label[..room] : label) + suffix;
+            if (!await ExistsAsync(name, ct))
+            {
+                return name;
+            }
+        }
+    }
+
     public Secret Create(string name, string value) => new() { Name = name, ValueEncrypted = protector.Protect(value) };
 
     /// <summary>Adds a secret. Fails if the name is taken (primary key).</summary>
