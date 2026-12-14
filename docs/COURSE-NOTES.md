@@ -29,6 +29,9 @@ same name as a **parameter** (for example `@FoundryVersion` gets `instance.Found
 never pasted into the SQL text, which is what protects against SQL injection. Paging uses `@Skip` and
 `@Take` (`LIMIT @Take OFFSET @Skip`), and a page is never larger than 200 rows.
 
+Security (privileges, SQL injection, referential integrity): the users and grants are in
+[sql/security.sql](sql/security.sql), the reasoning in [REFLECTION.md](../REFLECTION.md#security-course-criterion-13).
+
 The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`; the design behind it is in
 [DATA-MODEL.md](DATA-MODEL.md).
 

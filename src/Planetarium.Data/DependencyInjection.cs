@@ -16,6 +16,8 @@ public static class DependencyInjection
     /// Registers the database and repositories. Reads "Storage:Provider" (MySql | Sqlite)
     /// and "Storage:QueryMode" (Sql | Linq) once, at startup.
     /// Connection strings: "ConnectionStrings:MySql" / "ConnectionStrings:Sqlite".
+    /// MySQL may add "ConnectionStrings:MySqlMigrations": a user that may change the schema, used only to
+    /// apply migrations, so the user in "MySql" needs no more than SELECT, INSERT, UPDATE and DELETE.
     /// </summary>
     public static IServiceCollection AddPlanetariumData(this IServiceCollection services, IConfiguration configuration)
     {
@@ -31,6 +33,11 @@ public static class DependencyInjection
                     new ContextFactoryAdapter<MySqlPlanetariumDbContext>(
                         sp.GetRequiredService<IDbContextFactory<MySqlPlanetariumDbContext>>()));
                 services.AddSingleton<ISqlDialect, MySqlDialect>();
+                var migrations = configuration.GetConnectionString("MySqlMigrations");
+                if (!string.IsNullOrWhiteSpace(migrations))
+                {
+                    services.AddSingleton(new MySqlMigrationsConnection(migrations));
+                }
                 break;
 
             case DatabaseProvider.Sqlite:
@@ -94,6 +101,18 @@ public static class DependencyInjection
             return;
         }
 
+        // MySQL with a separate migrations user: migrate as that user. The app's own user can't
+        // change the schema.
+        if (services.GetService<MySqlMigrationsConnection>() is { } migrations)
+        {
+            var migrationOptions = new DbContextOptionsBuilder<MySqlPlanetariumDbContext>()
+                .UseMySQL(migrations.ConnectionString)
+                .Options;
+            await using var migrator = new MySqlPlanetariumDbContext(migrationOptions);
+            await migrator.Database.MigrateAsync(ct);
+            return;
+        }
+
         var factory = services.GetRequiredService<IDbContextFactory<PlanetariumDbContext>>();
         await using var db = await factory.CreateDbContextAsync(ct);
         await db.Database.MigrateAsync(ct);
@@ -103,3 +122,6 @@ public static class DependencyInjection
         configuration.GetConnectionString(name)
         ?? throw new InvalidOperationException($"Missing connection string 'ConnectionStrings:{name}'.");
 }
+
+/// <summary>"ConnectionStrings:MySqlMigrations": the MySQL user that applies migrations.</summary>
+internal sealed record MySqlMigrationsConnection(string ConnectionString);

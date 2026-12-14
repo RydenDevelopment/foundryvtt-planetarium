@@ -58,6 +58,12 @@
         background: var(--bs-tertiary-bg);
     }
 
+    /* Open: the drawer hangs under the card, so the hover keeps square bottom corners like the card. */
+    .system-card.open .system-summary {
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+    }
+
     .system-summary:focus-visible {
         outline: 2px solid var(--bs-focus-ring-color);
         outline-offset: 2px;

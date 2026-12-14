@@ -26,7 +26,10 @@ services:
       TZ: ${TZ:-UTC}
       Storage__Provider: MySql
       Storage__QueryMode: ${STORAGE_QUERYMODE:-Sql}
-      ConnectionStrings__MySql: server=mysql;port=3306;database=planetarium;user=planetarium;password=${MYSQL_PASSWORD:-planetarium}
+      # Two MySQL users: planetarium_app reads and writes rows only; planetarium_migrator
+      # may change the schema and is used only to apply migrations at startup.
+      ConnectionStrings__MySql: server=mysql;port=3306;database=planetarium;user=${MYSQL_APP_USER:-planetarium_app};password=${MYSQL_APP_PASSWORD:-planetarium-app}
+      ConnectionStrings__MySqlMigrations: server=mysql;port=3306;database=planetarium;user=${MYSQL_MIGRATOR_USER:-planetarium_migrator};password=${MYSQL_PASSWORD:-planetarium}
       # Docker API, through the socket proxy (never the raw socket).
       DOCKER_HOST: tcp://docker-proxy:2375
     ports:
@@ -38,19 +41,23 @@ services:
     networks: [backend, admin, foundry]
 
   # Planetarium's database. Only reachable from Planetarium on the internal backend
-  # network and never published.
+  # network and never published. MYSQL_USER owns the database (all rights on it) and is
+  # the migrations user; the init script below adds the app user on the first start.
   mysql:
     image: mysql:8.4
     restart: unless-stopped
     environment:
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
       MYSQL_DATABASE: planetarium
-      MYSQL_USER: planetarium
+      MYSQL_USER: ${MYSQL_MIGRATOR_USER:-planetarium_migrator}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-planetarium}
+    configs:
+      - source: mysql-app-user
+        target: /docker-entrypoint-initdb.d/10-app-user.sql
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --protocol=tcp -u planetarium -p\"$$MYSQL_PASSWORD\" --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --protocol=tcp -u \"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -74,6 +81,14 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks: [admin]
+
+configs:
+  # Runs once, when MySQL starts on an empty volume. Least privilege: the app user may only
+  # read and write rows, never create, change or drop tables. See docs/sql/security.sql.
+  mysql-app-user:
+    content: |
+      CREATE USER '${MYSQL_APP_USER:-planetarium_app}'@'%' IDENTIFIED BY '${MYSQL_APP_PASSWORD:-planetarium-app}';
+      GRANT SELECT, INSERT, UPDATE, DELETE ON planetarium.* TO '${MYSQL_APP_USER:-planetarium_app}'@'%';
 
 networks:
   # Planetarium <-> MySQL. No internet access.

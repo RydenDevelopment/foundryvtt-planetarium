@@ -52,6 +52,11 @@ All notable changes to FoundryVTT Planetarium. The format follows
   database is upgraded automatically at startup.
 - The `Storage:QueryMode` value `RawSql` is now called `Sql`. The old value still works.
 
+### Security
+- Planetarium runs as a MySQL user that can only read and write rows (`planetarium_app`); a second user
+  (`planetarium_migrator`) updates the tables at startup. **Upgrading a 0.1.0 install needs a one-time
+  step before you download the new `compose.yaml`**: see "Database users" in INSTALLATION.md.
+
 ## [0.1.0] - 2026-12-07
 
 First preview. Planetarium installs and runs, but doesn't manage Foundry servers yet.
