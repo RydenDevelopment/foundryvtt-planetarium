@@ -1,0 +1,58 @@
+namespace Planetarium.Data.Repositories.Sql.Queries;
+
+/// <summary>
+/// Read-only queries for the Vault page: licences with the systems that use them, and secrets with what
+/// uses them. The counts for the pager are <see cref="LicenceQueries.Count"/> and <see cref="SecretQueries.Count"/>.
+/// </summary>
+public static class VaultQueries
+{
+    // The Vault's licence list, by label, with when its key was last set.
+    // An inner JOIN is enough: key_secret is NOT NULL and a foreign key, so every licence has its secret.
+    // SET @Skip = 0;
+    // SET @Take = 50;
+    public static string Licences => """
+        SELECT l.id, l.label, l.key_secret, s.updated_utc AS key_updated_utc, l.created_utc
+        FROM licences l
+        JOIN secrets s ON s.name = l.key_secret
+        ORDER BY l.label, l.id
+        LIMIT @Take OFFSET @Skip;
+        """;
+
+    // The systems that use the licences on the same page. The derived table p picks that page of
+    // licences again (same ORDER BY, LIMIT and OFFSET as Licences), so only their systems are read.
+    // A licence used by two or more systems is shared.
+    // SET @Skip = 0;
+    // SET @Take = 50;
+    public static string LicensedSystems => """
+        SELECT i.licence_id, i.id, i.name, i.archived_utc
+        FROM instances i
+        JOIN (SELECT id
+              FROM licences
+              ORDER BY label, id
+              LIMIT @Take OFFSET @Skip) p ON p.id = i.licence_id
+        ORDER BY i.licence_id, i.name, i.id;
+        """;
+
+    // The Vault's key list: every secret and what uses it, by name. Never the value.
+    // One LEFT JOIN per table that keeps a key in secrets. Each of those columns is UNIQUE, so a secret
+    // matches at most one row per table and the joins can't repeat a secret.
+    // CASE names the table that matched; a secret nothing uses gets NULL (shown as unused).
+    // SET @Skip = 0;
+    // SET @Take = 50;
+    public static string Secrets => """
+        SELECT s.name, s.updated_utc,
+               CASE WHEN l.id IS NOT NULL THEN 'LicenceKey'
+                    WHEN i.id IS NOT NULL THEN 'AdminKey'
+                    WHEN d.id IS NOT NULL THEN 'DestinationCredentials'
+                    WHEN t.id IS NOT NULL THEN 'NotificationTarget'
+               END AS used_for,
+               COALESCE(l.label, i.name, d.name, t.name) AS used_by
+        FROM secrets s
+        LEFT JOIN licences l ON l.key_secret = s.name
+        LEFT JOIN instances i ON i.admin_key_secret = s.name
+        LEFT JOIN backup_destinations d ON d.credentials_secret = s.name
+        LEFT JOIN notification_targets t ON t.target_secret = s.name
+        ORDER BY s.name
+        LIMIT @Take OFFSET @Skip;
+        """;
+}

@@ -84,3 +84,41 @@ h1:focus {
     --bs-btn-color: var(--bs-body-color);
     --bs-btn-border-color: var(--bs-secondary-color);
 }
+
+/* List pages (Vault, Backups): one section per list, a header with the title and room for its actions. */
+.data-section {
+    margin-top: 1.75rem;
+}
+
+.section-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.25rem;
+}
+
+.section-header h2 {
+    margin-bottom: 0;
+}
+
+.data-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.data-table .nowrap {
+    white-space: nowrap;
+}
+
+.data-table code {
+    color: var(--bs-secondary-color);
+}
+
+.pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}

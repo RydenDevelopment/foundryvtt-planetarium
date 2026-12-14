@@ -61,6 +61,8 @@ public static class DependencyInjection
                 services.AddSingleton<IWorldRepository, SqlWorldRepository>();
                 services.AddSingleton<IReportRepository, SqlReportRepository>();
                 services.AddSingleton<IEventRepository, SqlEventRepository>();
+                services.AddSingleton<IVaultRepository, SqlVaultRepository>();
+                services.AddSingleton<IBackupRepository, SqlBackupRepository>();
                 // ...entities that only need CRUD use the generic one with their queries class.
                 services.AddSingleton<IRepository<Licence, int>, SqlRepository<Licence, int, LicenceQueries>>();
                 services.AddSingleton<IRepository<Secret, string>, SqlRepository<Secret, string, SecretQueries>>();
@@ -72,6 +74,8 @@ public static class DependencyInjection
                 services.AddSingleton<IWorldRepository, LinqWorldRepository>();
                 services.AddSingleton<IReportRepository, LinqReportRepository>();
                 services.AddSingleton<IEventRepository, LinqEventRepository>();
+                services.AddSingleton<IVaultRepository, LinqVaultRepository>();
+                services.AddSingleton<IBackupRepository, LinqBackupRepository>();
                 // Any other entity gets the generic LINQ repository.
                 services.AddSingleton(typeof(IRepository<,>), typeof(LinqRepository<,>));
                 break;

@@ -60,6 +60,8 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Demo = services.GetRequiredService<Planetarium.Data.Demo.DemoData>();
         Reports = services.GetRequiredService<IReportRepository>();
         Events = services.GetRequiredService<IEventRepository>();
+        Vault = services.GetRequiredService<IVaultRepository>();
+        BackupsRepository = services.GetRequiredService<IBackupRepository>();
     }
 
     protected IInstanceRepository Instances { get; }
@@ -77,6 +79,10 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     protected IReportRepository Reports { get; }
 
     protected IEventRepository Events { get; }
+
+    protected IVaultRepository Vault { get; }
+
+    protected IBackupRepository BackupsRepository { get; }
 
     // Migrate also creates the MySQL test database.
     public async Task InitializeAsync() => await services.MigratePlanetariumDatabaseAsync();
@@ -582,6 +588,126 @@ public abstract class RepositoryTestBase : IAsyncLifetime
             "BackupFailed", "Backup of Kingmaker failed: not enough free space on the NAS.", 1004, "Kingmaker"), first.Items[2]);
         Assert.Null(first.Items[0].SystemName); // about Planetarium itself
         Assert.Equal([1002, 1001], last.Items.Select(e => e.Id));
+    }
+
+    [SkippableFact]
+    public async Task Vault_lists_licences_with_the_systems_that_use_them()
+    {
+        Assert.Equal(0, (await Vault.GetLicencesAsync(1, 10)).TotalCount);
+        await Demo.LoadAsync();
+
+        var all = await Vault.GetLicencesAsync(1, 10);
+        var second = await Vault.GetLicencesAsync(2, 1);
+
+        Assert.Equal(["Main licence", "Spare licence"], all.Items.Select(l => l.Label));
+        var main = all.Items[0];
+        Assert.Equal(("demo/licence/main", new DateTime(2026, 9, 1, 10, 0, 0, DateTimeKind.Utc)), (main.KeySecret, main.KeyUpdatedUtc));
+        Assert.Equal(["Curse of Strahd", "Rime of the Frostmaiden"], main.Systems.Select(s => s.Name));
+        Assert.True(main.IsShared);
+
+        // Page 2 of 1 per page: only the spare licence, with only its own systems.
+        Assert.Equal((2, 2), (second.TotalCount, second.PageCount));
+        Assert.Equal("Spare licence", Assert.Single(second.Items).Label);
+        Assert.Equal(["One-shots", "Waterdeep: Dragon Heist"], second.Items[0].Systems.Select(s => s.Name));
+    }
+
+    [SkippableFact]
+    public async Task Vault_lists_secrets_with_what_uses_them()
+    {
+        await Demo.LoadAsync();
+        await Secrets.AddAsync(new Secret { Name = "demo/unused", ValueEncrypted = "x" });
+
+        var page = await Vault.GetSecretsAsync(1, 50);
+
+        Assert.Equal(8, page.TotalCount);
+        Assert.Equal(
+            new (string, SecretUse?, string?)[]
+            {
+                ("demo/admin/frostmaiden", SecretUse.AdminKey, "Rime of the Frostmaiden"),
+                ("demo/admin/strahd", SecretUse.AdminKey, "Curse of Strahd"),
+                ("demo/licence/main", SecretUse.LicenceKey, "Main licence"),
+                ("demo/licence/spare", SecretUse.LicenceKey, "Spare licence"),
+                ("demo/notify/discord", SecretUse.NotificationTarget, "Discord #gm-alerts"),
+                ("demo/notify/ntfy", SecretUse.NotificationTarget, "Phone (ntfy)"),
+                ("demo/rclone/backblaze", SecretUse.DestinationCredentials, "Backblaze B2"),
+                ("demo/unused", null, null),
+            },
+            page.Items.Select(s => (s.Name, s.Use, s.UsedBy)));
+    }
+
+    [SkippableFact]
+    public async Task Backup_history_pages_newest_first_and_filters_by_system()
+    {
+        Assert.Equal(0, (await BackupsRepository.GetHistoryAsync(null, 1, 10)).TotalCount);
+        await Demo.LoadAsync();
+
+        var newest = await BackupsRepository.GetHistoryAsync(null, 1, 3);
+        var strahd = await BackupsRepository.GetHistoryAsync("Curse of Strahd", 1, 50);
+        var deleted = await BackupsRepository.GetHistoryAsync("Storm King's Thunder", 1, 50);
+
+        Assert.Equal(77, newest.TotalCount);
+        Assert.Equal([1076, 1075, 1074], newest.Items.Select(b => b.BackupId));
+        Assert.Equal(("Kingmaker", JobStatus.Succeeded, 1L), (newest.Items[0].InstanceName, newest.Items[0].JobStatus, newest.Items[0].Copies));
+        Assert.Equal(15, strahd.TotalCount);
+        Assert.All(strahd.Items, b => Assert.Equal(1002, b.InstanceId));
+
+        // A deleted system's backup keeps the name it was made under.
+        var kept = Assert.Single(deleted.Items);
+        Assert.Equal((1077, (int?)null, "Kept after the system was deleted"), (kept.BackupId, kept.InstanceId, kept.Notes));
+    }
+
+    [SkippableFact]
+    public async Task Backup_history_lists_each_system_name_once()
+    {
+        await Demo.LoadAsync();
+
+        Assert.Equal(
+            ["Curse of Strahd", "Kingmaker", "One-shots", "Rime of the Frostmaiden", "Storm King's Thunder",
+             "Tomb of Annihilation", "Waterdeep: Dragon Heist"],
+            await BackupsRepository.GetHistorySystemsAsync());
+    }
+
+    [SkippableFact]
+    public async Task Backup_schedules_list_their_world_and_destinations()
+    {
+        await Demo.LoadAsync();
+
+        var all = await BackupsRepository.GetSchedulesAsync(1, 10);
+        var second = await BackupsRepository.GetSchedulesAsync(2, 2);
+
+        Assert.Equal(6, all.TotalCount);
+        Assert.Equal(
+            ["Curse of Strahd", "Kingmaker", "One-shots", "Rime of the Frostmaiden", "Tomb of Annihilation", "Waterdeep: Dragon Heist"],
+            all.Items.Select(s => s.SystemName));
+        Assert.Equal(["Backblaze B2", "NAS"], all.Items[0].Destinations);
+        var oneShots = all.Items[2];
+        Assert.Equal(new ScheduleSummary(1005, 1005, "One-shots", false, "Lost Mine of Phandelver", "0 5 * * 6", 3, 2, 1, true,
+            new DateTime(2026, 12, 5, 5, 0, 0, DateTimeKind.Utc), oneShots.Destinations), oneShots);
+        Assert.Equal(["NAS"], oneShots.Destinations);
+        var tomb = all.Items[4];
+        Assert.Equal((true, false, (string?)null), (tomb.SystemArchived, tomb.IsEnabled, tomb.WorldTitle));
+
+        // Page 2 of 2 per page: only those schedules' destinations.
+        Assert.Equal(["One-shots", "Rime of the Frostmaiden"], second.Items.Select(s => s.SystemName));
+        Assert.Equal(["Backblaze B2", "NAS"], second.Items[1].Destinations);
+    }
+
+    [SkippableFact]
+    public async Task Backup_destinations_count_copies_stored_size_and_schedules()
+    {
+        await Demo.LoadAsync();
+
+        var page = await BackupsRepository.GetDestinationsAsync(1, 10);
+
+        // Totals worked out from seed.sql: only Copied and Verified copies count as stored.
+        Assert.Equal(
+            [
+                new DestinationSummary(1002, "Backblaze B2", DestinationKind.Rclone, "b2:planetarium-backups",
+                    "demo/rclone/backblaze", true, 30, 1, 33_409_327_902, 2),
+                new DestinationSummary(1001, "NAS", DestinationKind.Local, "/mnt/nas/foundry-backups",
+                    null, true, 77, 0, 89_078_402_881, 6),
+            ],
+            page.Items);
     }
 }
 

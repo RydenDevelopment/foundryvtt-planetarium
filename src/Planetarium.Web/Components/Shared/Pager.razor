@@ -1,0 +1,25 @@
+@* "12 licences · Previous · Page 1 of 3 · Next" under a paged list. *@
+@typeparam T
+
+<div class="pager">
+    <span class="text-body-secondary small">@Result.TotalCount @(Result.TotalCount == 1 ? Singular : Plural)</span>
+    @if (Result.PageCount > 1)
+    {
+        <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary" disabled="@(!Result.HasPrevious)" @onclick="() => OnPage.InvokeAsync(Result.Page - 1)">Previous</button>
+            <span class="btn btn-outline-secondary disabled">Page @Result.Page of @Result.PageCount</span>
+            <button class="btn btn-outline-secondary" disabled="@(!Result.HasNext)" @onclick="() => OnPage.InvokeAsync(Result.Page + 1)">Next</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PagedResult<T> Result { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Singular { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Plural { get; set; } = "";
+
+    /// <summary>Called with the page number to load.</summary>
+    [Parameter] public EventCallback<int> OnPage { get; set; }
+}
