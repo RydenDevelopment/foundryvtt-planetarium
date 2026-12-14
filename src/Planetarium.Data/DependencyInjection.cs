@@ -96,6 +96,8 @@ public static class DependencyInjection
         services.AddDataProtection();
         services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
         services.AddSingleton<SecretStore>();
+        // The foundryvtt.com login new Foundry servers download with.
+        services.AddSingleton<Planetarium.Core.Instances.IFoundryCredentials, VaultFoundryCredentials>();
 
         // Course demo data (temporary, see Demo/DemoData.cs).
 

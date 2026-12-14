@@ -125,8 +125,8 @@ for the version you pick, gives the server its own data volume and the first fre
 (open on your network), and starts it. Foundry then downloads and installs itself, which takes
 about a minute. Open it, accept Foundry's licence agreement and log in with the admin key.
 
-Until the Vault exists, the foundryvtt.com login, licence key and admin key come from a secrets file
-in the felddy format. For testing, run Planetarium with the test stack's file:
+The foundryvtt.com login is set under **Vault > Foundry account**; the licence and admin key are picked
+per system in New system. To preselect the test stack's Foundry version, run Planetarium with:
 
 ```bash
 cd deploy
@@ -136,7 +136,6 @@ docker compose -f compose.yaml -f testing/planetarium.yaml --env-file testing/.e
 | Setting | What it does |
 |---|---|
 | `Foundry__DefaultVersion` | Version preselected in New system (the test stack's `FOUNDRY_IMAGE_TAG`) |
-| `Foundry__CredentialsFile` | Path to the secrets file inside the Planetarium container |
 | `Foundry__FirstPort` | First port tried for a new server (default 30000) |
 
 Without a saved login, paste a timed download URL from foundryvtt.com in the form instead.

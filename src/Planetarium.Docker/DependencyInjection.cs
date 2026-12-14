@@ -27,9 +27,9 @@ public static class DependencyInjection
         services.AddSingleton<IInstanceController, DockerController>();
         services.AddSingleton<IWorldSource, DockerWorldSource>();
 
-        // Creating servers. Credentials come from a file for now; the Vault replaces JsonFileCredentials later.
+        // Creating servers. The foundryvtt.com login (IFoundryCredentials) comes from the Vault, registered
+        // by AddPlanetariumData.
         services.Configure<FoundryOptions>(configuration.GetSection(FoundryOptions.SectionName));
-        services.AddSingleton<IFoundryCredentials, JsonFileCredentials>();
         services.AddHttpClient<IFoundryVersions, DockerHubFoundryVersions>(http => http.Timeout = TimeSpan.FromSeconds(10));
         services.AddSingleton<IInstanceProvisioner, DockerProvisioner>();
         return services;
