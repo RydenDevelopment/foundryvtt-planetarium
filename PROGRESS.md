@@ -196,14 +196,28 @@ Plan:
      .env, fresh volumes) on http://localhost:31000 with the demo data loaded. The user's own stack
      (`planetarium`) and its volumes are untouched. Remove with
      `docker compose -p planetarium-review down -v` from `deploy/`.
-5. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
+5. `feature/vault-crud` (from develop after PR #12 was merged): Vault CRUD for 1.0 (2026-12-14).
+   - User's choices: admin keys are copied (the unique `admin_key_secret` stays, no schema change),
+     encryption with ASP.NET Core Data Protection and the key ring in the data volume (`/app/data/keys`),
+     keys named by the user with a suggested name.
+   - `SecretStore` (encrypt/decrypt, `SecretUnreadableException` for demo data or a lost key ring),
+     `IVaultRepository.AddLicenceAsync`/`DeleteLicenceAsync` and `IInstanceRepository.AddWithKeysAsync`
+     (transactions, Sql + Linq), `DbConstraint` for duplicate and foreign-key errors. Vault page:
+     Foundry account, licences and keys with add/edit/delete. New system: licence and admin key are
+     none, from the Vault (admin key copied) or new. `JsonFileCredentials` and `Foundry:CredentialsFile`
+     are gone; `deploy/testing/planetarium.yaml` no longer mounts dev.json.
+   - 179/179 data tests on SQLite and on a throwaway MySQL 8.4. Checked on the review stack: add licence
+     and key, values stored as `CfDJ8...`, deleting a licence's key refused, New system choices and the
+     taken-name check before any server is made. Not checked: creating a real server with Vault keys
+     (needs the user's own login or download link).
+   - Admin user name (Foundry 14): left out on the user's choice (see Later).
+6. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
 
 ## Later (to-do)
-- Set in Planetarium what the Foundry test stack's files hold today (`deploy/testing/.env`,
-  `secrets/<service>.json`, `instances/<service>.env`): the foundryvtt.com login (or a timed download
-  URL), licence keys (Vault, stored encrypted in `secrets`), each system's admin key, hostname and
-  Foundry version, and the Cloudflare Tunnel token (Settings). Requested by the user 2026-12-10.
+- Set in Planetarium what the Foundry test stack's files still hold (`deploy/testing/.env`,
+  `instances/<service>.env`): the Cloudflare Tunnel token (Settings). The login, licence keys and admin
+  keys are in the Vault since `feature/vault-crud`. Requested by the user 2026-12-10.
 - How the UI handles these when they aren't set:
   - Show what's missing where it matters (on the system's row and its edit page, and a "needs setup"
     count on the Overview), with a link to where it's set. Never fill in a made-up default.
@@ -211,10 +225,11 @@ Plan:
     they can't run and what to set, instead of failing inside Docker.
   - Say which values are optional and what happens without them (e.g. no licence key: Foundry asks
     for one on first start; no hostname: only the local link is shown).
-- Creating a server: record it in `jobs` (needs a `Create` job type: schema change and migration),
-  a licence picker in New system once licences live in the Vault.
-- Keep ASP.NET data-protection keys in the data volume: today they're lost when the container is
-  recreated, so forms opened before an update fail their antiforgery check once.
+- Creating a server: record it in `jobs` (needs a `Create` job type: schema change and migration).
+- Foundry 14 admin user name (`adminUsername` in `Config/options.json`): optional, shown for version 14+,
+  blank keeps password-only. The felddy image has no setting for it and rewrites options.json on every
+  start, so it needs felddy support or Planetarium writing the config itself (`CONTAINER_PRESERVE_CONFIG`).
+  Left out of 1.0 by the user (2026-12-14).
 - A stopped server has no published port in Docker's list, so its local link disappears while it is
   stopped (read the port from the container's settings instead).
 

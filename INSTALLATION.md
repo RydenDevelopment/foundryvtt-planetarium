@@ -197,6 +197,10 @@ container if you turn on the tunnel. They are connected through a Docker network
 
 Data is kept in Docker volumes: Planetarium's own, and one per Foundry server.
 
+Planetarium's own volume (`planetarium-data`, at `/app/data`) holds the key ring (`keys/`) that encrypts
+the Vault. **Back it up together with the database**: a database restored without the same key ring can't
+read its licence keys, admin keys or foundryvtt.com login, and the Vault asks for them to be set again.
+
 ## Troubleshooting
 
 | Problem | Fix |

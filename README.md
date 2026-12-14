@@ -70,7 +70,7 @@ the rest.
   Planetarium warns you if two player-facing servers share a key.
 - Choose how Foundry is downloaded: store your Foundry account login (encrypted) for automatic
   downloads, or paste a timed download link each time and store no credentials at all.
-- A random admin password is generated for every server.
+- Every server gets its own admin key, typed in or copied from one in the vault.
 
 ### Stay informed
 - An event log of what happened and when, with reports such as backups per system (count, size,

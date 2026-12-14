@@ -116,4 +116,16 @@ These operations run several statements in one transaction:
 - Deleting an instance: `InstanceQueries.ClearLaunchWorld`, then `Delete`. The worlds, jobs and backup
   schedules are then removed by `ON DELETE CASCADE`; backups and events keep their rows (`SET NULL`).
 - Deleting a world: `WorldQueries.ClearAsLaunchWorld`, then `Delete`.
+- Adding a licence (Vault): `SecretQueries.Insert` for its key, `LicenceQueries.Insert`, then the new id
+  (`SqlVaultRepository.AddLicenceAsync`). If the label is taken, the licence INSERT fails and the
+  secret inserted just before it is rolled back too.
+- Deleting a licence (Vault): `VaultQueries.LicenceKeySecret` to find its key, `LicenceQueries.Delete`,
+  then `SecretQueries.Delete`. While a system uses the licence, the DELETE is refused by the
+  `ON DELETE RESTRICT` foreign key and nothing is deleted.
+- Creating a system with new keys (New system): the new admin key's secret, the new licence's secret and
+  the licence, then the instance pointing at them (`SqlInstanceRepository.AddWithKeysAsync`). A failed
+  INSERT (a taken name) keeps none of them.
+- The page turns the database's refusals into sentences: `DbConstraint` recognises a duplicate key (MySQL
+  1062) and a foreign key (MySQL 1451/1452) and the SQLite equivalents. The database enforces the
+  rules; the C# code only names them.
 - Every INSERT is followed by `SELECT LAST_INSERT_ID();` on the same connection to get the new id.

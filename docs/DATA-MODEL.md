@@ -70,6 +70,13 @@ One table holds every encrypted value as a **key/value store**: licence keys, ad
 credentials, the Cloudflare tunnel token and similar. Values are encrypted; nothing secret is stored in
 plain text anywhere else.
 
+How (built 2026-12-14): Planetarium encrypts each value with ASP.NET Core Data Protection before the
+INSERT, so `value_encrypted` holds only ciphertext and the database never sees a plain value. The
+encryption keys are a key ring in Planetarium's data volume (`/app/data/keys`), not in the database: a
+copy of the database alone can't be read. The secret's `name` is chosen by the user (for example
+"Main admin password"); the foundryvtt.com login is the only pair with fixed names
+(`foundryvtt.com username`, `foundryvtt.com password`).
+
 ### Settings
 
 Settings are a **key/value store** (one row per setting), not one wide row with a column per setting.
@@ -149,6 +156,11 @@ to it. Deleting an instance never deletes its licence or secrets.
 
 Licences, instances (admin key), backup destinations and notification targets point at the secrets they
 use. All of these foreign keys are `RESTRICT` (see Deleting).
+
+**One admin key per instance, copied rather than shared** (user's choice, 2026-12-14). `instances.admin_key_secret`
+keeps its unique key. When a new system should have "the same admin password" as another, Planetarium
+copies the value into a new secret for the new system instead of pointing both at one row. No schema
+change was needed, and changing one system's admin key later doesn't change the other's.
 
 ### To carry into step 4
 
