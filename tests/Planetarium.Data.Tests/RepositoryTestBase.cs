@@ -858,6 +858,36 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     }
 
     [SkippableFact]
+    public async Task Renaming_a_key_keeps_its_value_and_what_uses_it()
+    {
+        await Instances.AddWithKeysAsync(NewInstance("frostmaiden"), new NewSystemKeys(SecretValues.Create("Frostmaiden", "s3cret")));
+        await SecretValues.AddAsync("Taken", "other");
+
+        Assert.True(await Vault.RenameKeyAsync("Frostmaiden", "Frostmaiden admin"));
+
+        Assert.Equal("Frostmaiden admin", (await Instances.GetByServiceNameAsync("frostmaiden"))!.AdminKeySecret);
+        Assert.Equal("s3cret", await SecretValues.GetValueAsync("Frostmaiden admin"));
+        Assert.False(await SecretValues.ExistsAsync("Frostmaiden"));
+        Assert.False(await Vault.RenameKeyAsync("Frostmaiden", "Anything"));
+
+        // A taken name is refused by the primary key and nothing changes.
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Vault.RenameKeyAsync("Frostmaiden admin", "Taken"));
+        Assert.Equal(ConstraintViolation.Duplicate, DbConstraint.Classify(error));
+        Assert.Equal("Frostmaiden admin", (await Instances.GetByServiceNameAsync("frostmaiden"))!.AdminKeySecret);
+        Assert.Equal("other", await SecretValues.GetValueAsync("Taken"));
+    }
+
+    [SkippableFact]
+    public async Task Renaming_a_licence_key_moves_the_licence_with_it()
+    {
+        var id = await Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("licence/Main licence", "AAAA")));
+
+        await Vault.RenameKeyAsync("licence/Main licence", "licence/Renamed");
+
+        Assert.Equal("licence/Renamed", (await Licences.GetByIdAsync(id))!.KeySecret);
+    }
+
+    [SkippableFact]
     public async Task A_system_can_use_an_existing_licence_without_new_keys()
     {
         var licenceId = await Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("Main licence key", "AAAA")));

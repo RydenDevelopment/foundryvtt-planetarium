@@ -89,6 +89,34 @@ public static class VaultQueries
           AND s.name NOT IN ('foundryvtt.com username', 'foundryvtt.com password');
         """;
 
+    // Renaming a key: its name is the primary key that other tables point at, so a rename copies the row
+    // under the new name, moves every reference, then deletes the old row (one transaction). The value
+    // and its 'last set' time are copied unchanged.
+    // SET @OldName = 'Main admin password';
+    // SET @NewName = 'Shared admin password';
+    public static string CopyKey => """
+        INSERT INTO secrets (name, value_encrypted, updated_utc)
+        SELECT @NewName, value_encrypted, updated_utc
+        FROM secrets
+        WHERE name = @OldName;
+        """;
+
+    public static string MoveAdminKeyReferences => """
+        UPDATE instances SET admin_key_secret = @NewName WHERE admin_key_secret = @OldName;
+        """;
+
+    public static string MoveLicenceKeyReferences => """
+        UPDATE licences SET key_secret = @NewName WHERE key_secret = @OldName;
+        """;
+
+    public static string MoveDestinationReferences => """
+        UPDATE backup_destinations SET credentials_secret = @NewName WHERE credentials_secret = @OldName;
+        """;
+
+    public static string MoveNotificationReferences => """
+        UPDATE notification_targets SET target_secret = @NewName WHERE target_secret = @OldName;
+        """;
+
     // The secret that holds a licence's key, to delete it with the licence.
     // SET @Id = 1;
     public static string LicenceKeySecret => """

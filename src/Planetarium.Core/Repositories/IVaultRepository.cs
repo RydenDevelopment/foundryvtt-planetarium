@@ -19,6 +19,13 @@ public interface IVaultRepository
     /// </summary>
     Task<PagedResult<SecretSummary>> GetKeysAsync(int page, int pageSize, CancellationToken ct = default);
 
+    /// <summary>
+    /// Renames a key and moves everything that uses it to the new name, in one transaction. The value is
+    /// unchanged. Fails with a duplicate-key error if the new name is taken.
+    /// </summary>
+    /// <returns>False if there is no key with that name.</returns>
+    Task<bool> RenameKeyAsync(string name, string newName, CancellationToken ct = default);
+
     /// <summary>Adds a licence and the secret that holds its key, in one transaction.</summary>
     /// <returns>The new licence's id.</returns>
     Task<int> AddLicenceAsync(NewLicence licence, CancellationToken ct = default);

@@ -66,6 +66,30 @@ public sealed class SqlVaultRepository(IDbContextFactory<PlanetariumDbContext> c
         return new PagedResult<SecretSummary>(items, total, page, pageSize);
     }
 
+    /// <summary>Copy the key under its new name, move every reference to it, delete the old row: one transaction.</summary>
+    public async Task<bool> RenameKeyAsync(string name, string newName, CancellationToken ct = default)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        DbParameter[] Names() => [db.Param("@OldName", name), db.Param("@NewName", newName)];
+
+        // A taken new name fails here (primary key), before anything has changed.
+        if (await db.Database.ExecuteSqlRawAsync(VaultQueries.CopyKey, Names(), ct) == 0)
+        {
+            return false;
+        }
+
+        foreach (var sql in new[] { VaultQueries.MoveAdminKeyReferences, VaultQueries.MoveLicenceKeyReferences,
+                     VaultQueries.MoveDestinationReferences, VaultQueries.MoveNotificationReferences })
+        {
+            await db.Database.ExecuteSqlRawAsync(sql, Names(), ct);
+        }
+
+        await db.Database.ExecuteSqlRawAsync(SecretQueries.Delete, [db.Param("@Name", name)], ct);
+        await transaction.CommitAsync(ct);
+        return true;
+    }
+
     /// <summary>INSERT the secret, INSERT the licence, read its id: one transaction.</summary>
     public async Task<int> AddLicenceAsync(NewLicence licence, CancellationToken ct = default)
     {

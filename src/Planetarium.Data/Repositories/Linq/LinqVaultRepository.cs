@@ -121,6 +121,32 @@ public sealed class LinqVaultRepository(IDbContextFactory<PlanetariumDbContext> 
         return new PagedResult<SecretSummary>(items, total, page, pageSize);
     }
 
+    public async Task<bool> RenameKeyAsync(string name, string newName, CancellationToken ct = default)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // The name is the key, which EF can't change in place: add a copy, move the references, remove the old one.
+        var old = await db.Secrets.AsNoTracking().FirstOrDefaultAsync(s => s.Name == name, ct);
+        if (old is null)
+        {
+            return false;
+        }
+
+        db.Secrets.Add(new Secret { Name = newName, ValueEncrypted = old.ValueEncrypted, UpdatedUtc = old.UpdatedUtc });
+        await db.SaveChangesAsync(ct);
+        await db.Instances.Where(i => i.AdminKeySecret == name).ExecuteUpdateAsync(s => s.SetProperty(i => i.AdminKeySecret, newName), ct);
+        await db.Licences.Where(l => l.KeySecret == name).ExecuteUpdateAsync(s => s.SetProperty(l => l.KeySecret, newName), ct);
+        await db.BackupDestinations.Where(d => d.CredentialsSecret == name)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.CredentialsSecret, newName), ct);
+        await db.NotificationTargets.Where(t => t.TargetSecret == name)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.TargetSecret, newName), ct);
+        await db.Secrets.Where(s => s.Name == name).ExecuteDeleteAsync(ct);
+
+        await transaction.CommitAsync(ct);
+        return true;
+    }
+
     public async Task<int> AddLicenceAsync(NewLicence licence, CancellationToken ct = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(ct);
