@@ -789,6 +789,23 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     }
 
     [SkippableFact]
+    public async Task Admin_keys_leave_out_licence_keys_and_the_foundry_login()
+    {
+        await Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("licence/Main licence", "AAAA")));
+        await SecretValues.SetAsync(Planetarium.Core.Instances.FoundryAccount.UsernameSecret, "gm@example.com");
+        await SecretValues.AddAsync("Main admin password", "s3cret");
+        await Instances.AddWithKeysAsync(NewInstance("frostmaiden"), new NewSystemKeys(SecretValues.Create("Frostmaiden", "s3cret")));
+
+        var page = await Vault.GetAdminKeysAsync(1, 10);
+
+        Assert.Equal(2, page.TotalCount);
+        Assert.Equal(
+            [new SecretSummary("Frostmaiden", page.Items[0].UpdatedUtc, SecretUse.AdminKey, "frostmaiden"),
+             new SecretSummary("Main admin password", page.Items[1].UpdatedUtc, null, null)],
+            page.Items);
+    }
+
+    [SkippableFact]
     public async Task A_system_is_added_with_a_new_admin_key_and_licence_in_one_transaction()
     {
         var keys = new NewSystemKeys(

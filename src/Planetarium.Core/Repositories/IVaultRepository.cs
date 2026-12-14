@@ -13,6 +13,12 @@ public interface IVaultRepository
     /// <summary>One page of secrets by name, each with what uses it. Never the value.</summary>
     Task<PagedResult<SecretSummary>> GetSecretsAsync(int page, int pageSize, CancellationToken ct = default);
 
+    /// <summary>
+    /// One page of admin keys by name: every secret that isn't a licence key, a backup or notification login
+    /// or the foundryvtt.com login, with the system using it (null when none does yet). Never the value.
+    /// </summary>
+    Task<PagedResult<SecretSummary>> GetAdminKeysAsync(int page, int pageSize, CancellationToken ct = default);
+
     /// <summary>Adds a licence and the secret that holds its key, in one transaction.</summary>
     /// <returns>The new licence's id.</returns>
     Task<int> AddLicenceAsync(NewLicence licence, CancellationToken ct = default);

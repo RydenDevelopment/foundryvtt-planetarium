@@ -52,6 +52,20 @@ public sealed class SqlVaultRepository(IDbContextFactory<PlanetariumDbContext> c
         return new PagedResult<SecretSummary>(items, total, page, pageSize);
     }
 
+    public async Task<PagedResult<SecretSummary>> GetAdminKeysAsync(int page, int pageSize, CancellationToken ct = default)
+    {
+        (page, pageSize) = Paging.Normalize(page, pageSize);
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
+
+        var total = Convert.ToInt32(await db.ScalarAsync(VaultQueries.AdminKeyCount, [], ct));
+        var items = await db.ReadAsync(VaultQueries.AdminKeys, PageParams(db, page, pageSize), r =>
+        {
+            var system = r.GetNullableString("used_by");
+            return new SecretSummary((string)r["name"], Utc(r["updated_utc"]), system is null ? null : SecretUse.AdminKey, system);
+        }, ct);
+        return new PagedResult<SecretSummary>(items, total, page, pageSize);
+    }
+
     /// <summary>INSERT the secret, INSERT the licence, read its id: one transaction.</summary>
     public async Task<int> AddLicenceAsync(NewLicence licence, CancellationToken ct = default)
     {

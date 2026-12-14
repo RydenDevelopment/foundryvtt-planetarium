@@ -81,6 +81,31 @@ public sealed class LinqVaultRepository(IDbContextFactory<PlanetariumDbContext> 
         return new PagedResult<SecretSummary>(items, total, page, pageSize);
     }
 
+    public async Task<PagedResult<SecretSummary>> GetAdminKeysAsync(int page, int pageSize, CancellationToken ct = default)
+    {
+        (page, pageSize) = Paging.Normalize(page, pageSize);
+        await using var db = await contextFactory.CreateDbContextAsync(ct);
+
+        var adminKeys = db.Secrets.Where(s =>
+            !db.Licences.Any(l => l.KeySecret == s.Name)
+            && !db.BackupDestinations.Any(d => d.CredentialsSecret == s.Name)
+            && !db.NotificationTargets.Any(t => t.TargetSecret == s.Name)
+            && s.Name != FoundryAccount.UsernameSecret && s.Name != FoundryAccount.PasswordSecret);
+
+        var total = await adminKeys.CountAsync(ct);
+        var rows = await (
+                from s in adminKeys
+                join i in db.Instances on s.Name equals i.AdminKeySecret into isys
+                from i in isys.DefaultIfEmpty()
+                orderby s.Name
+                select new { s.Name, s.UpdatedUtc, System = i != null ? i.Name : null })
+            .Skip(Paging.Skip(page, pageSize)).Take(pageSize)
+            .ToListAsync(ct);
+        var items = rows.Select(r => new SecretSummary(r.Name, DateTime.SpecifyKind(r.UpdatedUtc, DateTimeKind.Utc),
+            r.System is null ? null : SecretUse.AdminKey, r.System)).ToList();
+        return new PagedResult<SecretSummary>(items, total, page, pageSize);
+    }
+
     public async Task<int> AddLicenceAsync(NewLicence licence, CancellationToken ct = default)
     {
         await using var db = await contextFactory.CreateDbContextAsync(ct);

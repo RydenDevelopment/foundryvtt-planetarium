@@ -60,6 +60,32 @@ public static class VaultQueries
         LIMIT @Take OFFSET @Skip;
         """;
 
+    // The admin keys: secrets no licence, backup destination or notification target uses, and not the
+    // foundryvtt.com login. NOT EXISTS keeps one row per secret; the LEFT JOIN adds the system using it.
+    // SET @Skip = 0;
+    // SET @Take = 50;
+    public static string AdminKeys => """
+        SELECT s.name, s.updated_utc, i.name AS used_by
+        FROM secrets s
+        LEFT JOIN instances i ON i.admin_key_secret = s.name
+        WHERE NOT EXISTS (SELECT 1 FROM licences l WHERE l.key_secret = s.name)
+          AND NOT EXISTS (SELECT 1 FROM backup_destinations d WHERE d.credentials_secret = s.name)
+          AND NOT EXISTS (SELECT 1 FROM notification_targets t WHERE t.target_secret = s.name)
+          AND s.name NOT IN ('foundryvtt.com username', 'foundryvtt.com password')
+        ORDER BY s.name
+        LIMIT @Take OFFSET @Skip;
+        """;
+
+    // The same filter, counted for the pager.
+    public static string AdminKeyCount => """
+        SELECT COUNT(*)
+        FROM secrets s
+        WHERE NOT EXISTS (SELECT 1 FROM licences l WHERE l.key_secret = s.name)
+          AND NOT EXISTS (SELECT 1 FROM backup_destinations d WHERE d.credentials_secret = s.name)
+          AND NOT EXISTS (SELECT 1 FROM notification_targets t WHERE t.target_secret = s.name)
+          AND s.name NOT IN ('foundryvtt.com username', 'foundryvtt.com password');
+        """;
+
     // The secret that holds a licence's key, to delete it with the licence.
     // SET @Id = 1;
     public static string LicenceKeySecret => """
