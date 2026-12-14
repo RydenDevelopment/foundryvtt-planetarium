@@ -6,6 +6,12 @@ All notable changes to FoundryVTT Planetarium. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-14
+
+### Fixed
+- Publishing the container image no longer hangs after the image is pushed: saving the build cache
+  stops after 5 minutes and can't fail or hold up a release. No change to Planetarium itself.
+
 ## [0.5.0] - 2026-12-14
 
 Planetarium manages Foundry servers: it finds, starts, stops and creates them, and keeps licences,
@@ -89,6 +95,7 @@ First preview. Planetarium installs and runs, but doesn't manage Foundry servers
 - Web interface with a home page that shows whether Planetarium is connected to its database.
 - Optional settings for port, version and time zone through a `.env` file.
 
-[Unreleased]: https://github.com/RydenDevelopment/foundryvtt-planetarium/compare/v0.5.0...develop
+[Unreleased]: https://github.com/RydenDevelopment/foundryvtt-planetarium/compare/v0.5.1...develop
+[0.5.1]: https://github.com/RydenDevelopment/foundryvtt-planetarium/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/RydenDevelopment/foundryvtt-planetarium/compare/v0.1.0...v0.5.0
 [0.1.0]: https://github.com/RydenDevelopment/foundryvtt-planetarium/releases/tag/v0.1.0
