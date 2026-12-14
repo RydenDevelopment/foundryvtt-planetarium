@@ -1,8 +1,8 @@
 namespace Planetarium.Core.Instances;
 
 /// <summary>
-/// Where the values for a new Foundry server come from. Today a JSON file (the test stack's
-/// secrets/dev.json); later the Vault. Callers don't know or care which.
+/// The foundryvtt.com login new Foundry servers download with, from the Vault. The licence and admin key
+/// are picked per system in New system and added to the returned record there.
 /// </summary>
 public interface IFoundryCredentials
 {

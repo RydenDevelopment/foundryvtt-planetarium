@@ -40,7 +40,7 @@ All hand-written queries are in `src/Planetarium.Data/Repositories/Sql/Queries/`
 | Derived tables | `EventQueries.EventsPerSystem` and `BackupQueries.Destinations` count in a derived table first so a join can't multiply rows; `VaultQueries.LicensedSystems` pages in a derived table | **Backups > Destinations**; test `Backup_destinations_count_copies_stored_size_and_schedules` |
 | GROUP BY report | `BackupOverviewQueries.BackupsPerSystem` (`COUNT`, `SUM`, `AVG`, `MAX` per system, from the view) and `EventQueries.EventsPerSystem` (`COUNT(CASE WHEN ...)` per severity, failed alerts from a derived table) | **Event log > Reports**: pick a report, press Generate. Tests `Backups_per_system_groups_the_backup_overview_view`, `Events_per_system_counts_severities_and_failed_alerts` |
 | VIEW | `v_backup_overview`: one row per backup with system, world, job status and copy counts; `LEFT JOIN`s and `COALESCE` so backups of deleted systems still show. Hand-written in the `BackupOverviewView` migration, in [`docs/sql/mysql-schema.sql`](sql/mysql-schema.sql) | `SELECT * FROM v_backup_overview ORDER BY created_utc DESC LIMIT 10;` in MySQL Workbench / DBeaver |
-| Transactions | Deleting a system (`ClearLaunchWorld`, then `Delete`), deleting a world (`ClearAsLaunchWorld`, then `Delete`), loading or removing the demo data | Tests `Delete_instance_with_a_launch_world_deletes_it_and_its_worlds`, `Delete_launch_world_clears_it_on_the_instance` |
+| Transactions | Deleting a system (`ClearLaunchWorld`, then `Delete`), deleting a world (`ClearAsLaunchWorld`, then `Delete`), loading or removing the demo data, adding or deleting a licence with its key, creating a system with its new keys, renaming a key (`INSERT ... SELECT`, then UPDATEs, then DELETE) | Tests `Delete_instance_with_a_launch_world_deletes_it_and_its_worlds`, `Delete_launch_world_clears_it_on_the_instance`, `A_licence_is_added_with_its_key_in_one_transaction`, `A_system_that_fails_to_insert_keeps_none_of_its_new_keys`, `Renaming_a_key_keeps_its_value_and_what_uses_it` |
 
 ## SQL from C#
 
@@ -56,8 +56,9 @@ All hand-written queries are in `src/Planetarium.Data/Repositories/Sql/Queries/`
 | SQL injection | Parameters everywhere; sorting with `CASE` on `@Sort` instead of building `ORDER BY` from user text; `LIKE ... ESCAPE '!'` | Type `'; DROP TABLE instances; --` in the Systems search box. Tests `Injection_attempts_are_stored_and_found_as_plain_text`, `Search_treats_wildcards_and_quotes_as_plain_text` |
 | Least privilege | Two MySQL users in [`docs/sql/security.sql`](sql/security.sql): `planetarium_app` (`SELECT, INSERT, UPDATE, DELETE` only) runs the app, `planetarium_migrator` runs the migrations. Root is never used; MySQL is only on Docker's internal network | Tests `The_app_user_reads_and_writes_rows`, `The_app_user_cannot_change_the_schema_or_read_other_databases` (MySQL error 1142) |
 | Referential integrity | Foreign keys with `CASCADE` (children that only mean something with their parent), `SET NULL` (history: backups, events) and `RESTRICT` (secrets, licences in use, destinations in use); the composite launch-world key; `CHECK` constraints | Tests `Delete_instance_also_deletes_its_worlds`, `A_licence_or_secret_in_use_cannot_be_deleted` |
+| Encrypted secrets | `secrets.value_encrypted` holds only ciphertext (ASP.NET Core Data Protection); the key ring is in Planetarium's data volume, not the database. Values are never selected for lists | Vault: add a key, then `SELECT name, value_encrypted FROM secrets;` shows `CfDJ8...`. Test `Secret_values_are_stored_encrypted_and_read_back_in_plain_text` |
 
-The written explanation of all three is in [REFLECTION.md](../REFLECTION.md#security-course-criterion-13)
+The written explanation of the first three is in [REFLECTION.md](../REFLECTION.md#security-course-criterion-13)
 (a draft to be rewritten in my own words).
 
 ## Running the tests

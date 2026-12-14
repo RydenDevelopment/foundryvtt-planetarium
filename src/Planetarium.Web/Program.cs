@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Planetarium.Data;
 using Planetarium.Docker;
 using Planetarium.Web.Components;
@@ -11,6 +12,11 @@ builder.Services.AddRazorComponents()
 builder.Services.AddPlanetariumData(builder.Configuration);
 // Docker:Host (or DOCKER_HOST) points at the Docker API; Foundry containers are found through it.
 builder.Services.AddPlanetariumDocker(builder.Configuration);
+// Data Protection's key ring encrypts the secrets in the database (and antiforgery tokens). It lives in
+// the data volume, so it survives a new container; without it, stored secrets can't be read.
+builder.Services.AddDataProtection()
+    .SetApplicationName("Planetarium")
+    .PersistKeysToFileSystem(new DirectoryInfo(builder.Configuration["DataProtection:KeysPath"] ?? "data/keys"));
 builder.Services.AddScoped<Planetarium.Web.Services.ThemeService>();
 builder.Services.AddScoped<Planetarium.Web.Services.FoundryOverview>();
 builder.Services.AddScoped<Planetarium.Web.Services.WorldScanner>();

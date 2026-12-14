@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Planetarium.Core\Planetarium.Core.csproj" />
+    <!-- Data Protection, to encrypt secret values (Security/DataProtectionSecretProtector.cs). -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <!-- Course demo data (temporary): the scripts in docs/sql, built into the assembly for Settings > Course demo data. -->

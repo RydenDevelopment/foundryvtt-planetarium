@@ -62,6 +62,7 @@ public abstract class RepositoryTestBase : IAsyncLifetime
         Events = services.GetRequiredService<IEventRepository>();
         Vault = services.GetRequiredService<IVaultRepository>();
         BackupsRepository = services.GetRequiredService<IBackupRepository>();
+        SecretValues = services.GetRequiredService<Planetarium.Data.Security.SecretStore>();
     }
 
     protected IInstanceRepository Instances { get; }
@@ -83,6 +84,8 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     protected IVaultRepository Vault { get; }
 
     protected IBackupRepository BackupsRepository { get; }
+
+    protected Planetarium.Data.Security.SecretStore SecretValues { get; }
 
     // Migrate also creates the MySQL test database.
     public async Task InitializeAsync() => await services.MigratePlanetariumDatabaseAsync();
@@ -708,6 +711,193 @@ public abstract class RepositoryTestBase : IAsyncLifetime
                     null, true, 77, 0, 89_078_402_881, 6),
             ],
             page.Items);
+    }
+
+    [SkippableFact]
+    public async Task Secret_values_are_stored_encrypted_and_read_back_in_plain_text()
+    {
+        await SecretValues.AddAsync("Main admin password", "correct horse battery staple");
+
+        var stored = await Secrets.GetByIdAsync("Main admin password");
+        Assert.NotNull(stored);
+        Assert.DoesNotContain("horse", stored.ValueEncrypted);
+        Assert.Equal("correct horse battery staple", await SecretValues.GetValueAsync("Main admin password"));
+
+        await SecretValues.SetAsync("Main admin password", "new value");
+        Assert.Equal("new value", await SecretValues.GetValueAsync("Main admin password"));
+        Assert.Null(await SecretValues.GetValueAsync("missing"));
+    }
+
+    [SkippableFact]
+    public async Task A_value_Planetarium_did_not_encrypt_is_reported_as_unreadable()
+    {
+        await Demo.LoadAsync();
+
+        var error = await Assert.ThrowsAsync<Planetarium.Data.Security.SecretUnreadableException>(
+            () => SecretValues.GetValueAsync("demo/licence/main"));
+        Assert.DoesNotContain("DEMO-NOT-A-REAL-SECRET", error.Message);
+    }
+
+    [SkippableFact]
+    public async Task A_licence_is_added_with_its_key_in_one_transaction()
+    {
+        var id = await Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("Main licence key", "AAAA-BBBB")));
+
+        var licence = Assert.Single((await Vault.GetLicencesAsync(1, 10)).Items);
+        Assert.Equal((id, "Main licence", "Main licence key"), (licence.Id, licence.Label, licence.KeySecret));
+        Assert.Equal("AAAA-BBBB", await SecretValues.GetValueAsync("Main licence key"));
+
+        // Same label: the licence insert fails, so the secret inserted before it is rolled back too.
+        var error = await Assert.ThrowsAnyAsync<Exception>(() =>
+            Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("Other key", "CCCC"))));
+        Assert.Equal(ConstraintViolation.Duplicate, DbConstraint.Classify(error));
+        Assert.Null(await Secrets.GetByIdAsync("Other key"));
+    }
+
+    [SkippableFact]
+    public async Task A_licence_in_use_is_not_deleted_and_an_unused_one_goes_with_its_key()
+    {
+        var id = await Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("Main licence key", "AAAA")));
+        var system = NewInstance("frostmaiden");
+        system.LicenceId = id;
+        await Instances.AddAsync(system);
+
+        var inUse = await Assert.ThrowsAnyAsync<Exception>(() => Vault.DeleteLicenceAsync(id));
+        Assert.Equal(ConstraintViolation.ForeignKey, DbConstraint.Classify(inUse));
+        Assert.Single((await Vault.GetLicencesAsync(1, 10)).Items);
+        var keyInUse = await Assert.ThrowsAnyAsync<Exception>(() => SecretValues.DeleteAsync("Main licence key"));
+        Assert.Equal(ConstraintViolation.ForeignKey, DbConstraint.Classify(keyInUse));
+
+        system.LicenceId = null;
+        await Instances.UpdateAsync(system);
+        Assert.True(await Vault.DeleteLicenceAsync(id));
+        Assert.False(await Vault.DeleteLicenceAsync(id));
+        Assert.Empty((await Vault.GetLicencesAsync(1, 10)).Items);
+        Assert.Null(await Secrets.GetByIdAsync("Main licence key"));
+    }
+
+    [SkippableFact]
+    public async Task The_foundry_login_is_listed_as_the_foundry_account()
+    {
+        await SecretValues.SetAsync(Planetarium.Core.Instances.FoundryAccount.UsernameSecret, "gm@example.com");
+        await SecretValues.SetAsync(Planetarium.Core.Instances.FoundryAccount.PasswordSecret, "hunter2");
+
+        var page = await Vault.GetSecretsAsync(1, 10);
+
+        Assert.All(page.Items, s => Assert.Equal((SecretUse.FoundryAccount, "foundryvtt.com"), (s.Use!.Value, s.UsedBy)));
+        Assert.Equal(2, page.TotalCount);
+    }
+
+    [SkippableFact]
+    public async Task Keys_leave_out_licence_keys_and_the_foundry_login()
+    {
+        await Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("licence/Main licence", "AAAA")));
+        await SecretValues.SetAsync(Planetarium.Core.Instances.FoundryAccount.UsernameSecret, "gm@example.com");
+        await SecretValues.AddAsync("Main admin password", "s3cret");
+        await Instances.AddWithKeysAsync(NewInstance("frostmaiden"), new NewSystemKeys(SecretValues.Create("Frostmaiden", "s3cret")));
+
+        var page = await Vault.GetKeysAsync(1, 10);
+
+        Assert.Equal(2, page.TotalCount);
+        Assert.Equal(
+            [("Frostmaiden", (SecretUse?)SecretUse.AdminKey, (string?)"frostmaiden"),
+             ("Main admin password", null, null)],
+            page.Items.Select(k => (k.Name, k.Use, k.UsedBy)));
+    }
+
+    [SkippableFact]
+    public async Task A_system_is_added_with_a_new_admin_key_and_licence_in_one_transaction()
+    {
+        var keys = new NewSystemKeys(
+            SecretValues.Create("frostmaiden admin key", "s3cret"),
+            new NewLicence("Frost licence", SecretValues.Create("Frost licence key", "AAAA")));
+
+        var added = await Instances.AddWithKeysAsync(NewInstance("frostmaiden"), keys);
+
+        var saved = await Instances.GetByIdAsync(added.Id);
+        Assert.NotNull(saved);
+        Assert.Equal("frostmaiden admin key", saved.AdminKeySecret);
+        var licence = Assert.Single((await Vault.GetLicencesAsync(1, 10)).Items);
+        Assert.Equal((saved.LicenceId, "Frost licence", "frostmaiden"), ((int?)licence.Id, licence.Label, Assert.Single(licence.Systems).Name));
+        Assert.Equal("s3cret", await SecretValues.GetValueAsync("frostmaiden admin key"));
+    }
+
+    [SkippableFact]
+    public async Task A_system_that_fails_to_insert_keeps_none_of_its_new_keys()
+    {
+        await Instances.AddAsync(NewInstance("frostmaiden"));
+        var keys = new NewSystemKeys(
+            SecretValues.Create("second admin key", "s3cret"),
+            new NewLicence("Second licence", SecretValues.Create("Second licence key", "AAAA")));
+
+        // Same service name: the instance insert, the last one, fails.
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Instances.AddWithKeysAsync(NewInstance("frostmaiden", "Other"), keys));
+
+        Assert.Equal(ConstraintViolation.Duplicate, DbConstraint.Classify(error));
+        Assert.Empty((await Vault.GetLicencesAsync(1, 10)).Items);
+        Assert.Empty((await Vault.GetSecretsAsync(1, 10)).Items);
+    }
+
+    [SkippableFact]
+    public async Task A_system_takes_an_unused_admin_key_and_a_used_one_is_refused()
+    {
+        await SecretValues.AddAsync("Main admin password", "s3cret");
+        var first = NewInstance("frostmaiden");
+        first.AdminKeySecret = "Main admin password";
+
+        await Instances.AddWithKeysAsync(first, new NewSystemKeys());
+
+        var keys = await Vault.GetKeysAsync(1, 10);
+        Assert.Equal((SecretUse.AdminKey, "frostmaiden"), (Assert.Single(keys.Items).Use!.Value, keys.Items[0].UsedBy));
+
+        // Each system has its own admin key (unique key): a second system can't point at the same one.
+        var second = NewInstance("strahd");
+        second.AdminKeySecret = "Main admin password";
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Instances.AddWithKeysAsync(second, new NewSystemKeys()));
+        Assert.Equal(ConstraintViolation.Duplicate, DbConstraint.Classify(error));
+    }
+
+    [SkippableFact]
+    public async Task Renaming_a_key_keeps_its_value_and_what_uses_it()
+    {
+        await Instances.AddWithKeysAsync(NewInstance("frostmaiden"), new NewSystemKeys(SecretValues.Create("Frostmaiden", "s3cret")));
+        await SecretValues.AddAsync("Taken", "other");
+
+        Assert.True(await Vault.RenameKeyAsync("Frostmaiden", "Frostmaiden admin"));
+
+        Assert.Equal("Frostmaiden admin", (await Instances.GetByServiceNameAsync("frostmaiden"))!.AdminKeySecret);
+        Assert.Equal("s3cret", await SecretValues.GetValueAsync("Frostmaiden admin"));
+        Assert.False(await SecretValues.ExistsAsync("Frostmaiden"));
+        Assert.False(await Vault.RenameKeyAsync("Frostmaiden", "Anything"));
+
+        // A taken name is refused by the primary key and nothing changes.
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Vault.RenameKeyAsync("Frostmaiden admin", "Taken"));
+        Assert.Equal(ConstraintViolation.Duplicate, DbConstraint.Classify(error));
+        Assert.Equal("Frostmaiden admin", (await Instances.GetByServiceNameAsync("frostmaiden"))!.AdminKeySecret);
+        Assert.Equal("other", await SecretValues.GetValueAsync("Taken"));
+    }
+
+    [SkippableFact]
+    public async Task Renaming_a_licence_key_moves_the_licence_with_it()
+    {
+        var id = await Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("licence/Main licence", "AAAA")));
+
+        await Vault.RenameKeyAsync("licence/Main licence", "licence/Renamed");
+
+        Assert.Equal("licence/Renamed", (await Licences.GetByIdAsync(id))!.KeySecret);
+    }
+
+    [SkippableFact]
+    public async Task A_system_can_use_an_existing_licence_without_new_keys()
+    {
+        var licenceId = await Vault.AddLicenceAsync(new NewLicence("Main licence", SecretValues.Create("Main licence key", "AAAA")));
+        var system = NewInstance("frostmaiden");
+        system.LicenceId = licenceId;
+
+        var added = await Instances.AddWithKeysAsync(system, new NewSystemKeys());
+
+        Assert.Equal(licenceId, (await Instances.GetByIdAsync(added.Id))!.LicenceId);
+        Assert.Single((await Vault.GetSecretsAsync(1, 10)).Items);
     }
 }
 

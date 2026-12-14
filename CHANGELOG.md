@@ -18,6 +18,12 @@ All notable changes to FoundryVTT Planetarium. The format follows
   Search, sort and page the list; expand a row to see the system's worlds.
 - **Vault:** your licences with the systems that use them (a Shared badge when more than one does),
   and every key Planetarium keeps with what it is for. Values are never shown.
+  Add, rename and delete licences (with their key); add, rename and delete keys. A value is set once:
+  another value means a new key or licence. Save the foundryvtt.com login new servers download Foundry
+  with; Planetarium logs in to foundryvtt.com to check it before saving.
+- **New system** picks a licence and an admin key. An unused one from the Vault is suggested, else a new
+  one. An unused admin key is linked as it is; sharing another system's licence, or copying any admin key
+  into a new key for the system, has to be picked on purpose.
 - **Backups:** the backup history, newest first, filtered by system, with each backup's world, size,
   who started it and how its copies stand; the backup schedules; and the destinations with what they store.
 - **Event log:** the events, newest first, with severity, system, type and message, 25 per page.
@@ -56,8 +62,12 @@ All notable changes to FoundryVTT Planetarium. The format follows
   jobs, events, backups, backup destinations and schedules, and notification targets. An existing 0.1.0
   database is upgraded automatically at startup.
 - The `Storage:QueryMode` value `RawSql` is now called `Sql`. The old value still works.
+- The foundryvtt.com login, licence key and admin key come from the Vault. The `Foundry__CredentialsFile`
+  setting (a felddy-format secrets file) is gone.
 
 ### Security
+- Vault values are encrypted before they reach the database. The encryption keys are kept in
+  Planetarium's data volume (`/app/data/keys`), so back that volume up together with the database.
 - Planetarium runs as a MySQL user that can only read and write rows (`planetarium_app`); a second user
   (`planetarium_migrator`) updates the tables at startup. **Upgrading a 0.1.0 install needs a one-time
   step before you download the new `compose.yaml`**: see "Database users" in INSTALLATION.md.
