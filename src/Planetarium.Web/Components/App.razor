@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark" data-theme-choice="@themeChoice">
+<html lang="en" data-bs-theme="@(themeChoice == "light" ? "light" : "dark")" data-theme-choice="@themeChoice">
 
 <head>
     <meta charset="utf-8" />
@@ -19,6 +19,7 @@
     <Routes />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script>planetariumTheme.followNavigation();</script>
 </body>
 
 </html>

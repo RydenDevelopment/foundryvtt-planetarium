@@ -46,6 +46,7 @@ All notable changes to FoundryVTT Planetarium. The format follows
   server gets its own data volume and the first free port from 30000, open on your network.
 
 ### Fixed
+- A changed theme now stays when you move to another page; before, it only showed on every page after a reload.
 - The container image was missing Blazor's script (`_framework/blazor.web.js`), so pages in the image
   couldn't respond to clicks. 0.1.0 had the same problem, unnoticed because its page needed no clicks.
 

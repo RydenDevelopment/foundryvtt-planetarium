@@ -6,6 +6,13 @@ window.planetariumTheme = {
         root.dataset.themeChoice = choice;
         const light = window.matchMedia('(prefers-color-scheme: light)').matches;
         root.setAttribute('data-bs-theme', choice === 'auto' ? (light ? 'light' : 'dark') : choice);
+    },
+
+    // Blazor's enhanced navigation patches <html> with the server's attributes on every page change,
+    // which would undo apply(). Called after blazor.web.js: applies the theme again after each one.
+    followNavigation() {
+        Blazor.addEventListener('enhancedload', () =>
+            window.planetariumTheme.apply(document.documentElement.dataset.themeChoice || 'auto'));
     }
 };
 
