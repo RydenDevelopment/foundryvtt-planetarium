@@ -50,7 +50,8 @@ public sealed partial class FoundryAccountCheck(HttpClient http) : IFoundryAccou
 
             using (response)
             {
-                if ((int)response.StatusCode >= 500)
+                // 403 is Django refusing the CSRF check, not the password: the login wasn't checked.
+                if (response.StatusCode == HttpStatusCode.Forbidden || (int)response.StatusCode >= 500)
                 {
                     return FoundryAccountCheckResult.Unchecked;
                 }

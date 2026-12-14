@@ -47,6 +47,16 @@ public class FoundryAccountCheckTests
     }
 
     [Fact]
+    public async Task A_refused_csrf_check_leaves_the_login_unchecked()
+    {
+        var site = new FakeSite(acceptLogin: true) { CsrfRefused = true };
+
+        var result = await new FoundryAccountCheck(new HttpClient(site)).CheckAsync("gm", "right");
+
+        Assert.Equal(FoundryAccountCheckResult.Unchecked, result);
+    }
+
+    [Fact]
     public async Task A_changed_login_page_leaves_the_login_unchecked()
     {
         var site = new FakeSite(acceptLogin: true) { Home = "<p>No form here</p>" };
@@ -59,6 +69,8 @@ public class FoundryAccountCheckTests
     private sealed class FakeSite(bool acceptLogin) : HttpMessageHandler
     {
         public bool Down { get; init; }
+
+        public bool CsrfRefused { get; init; }
 
         public string Home { get; init; } = HomePage;
 
@@ -89,6 +101,11 @@ public class FoundryAccountCheckTests
                 LoginBody = await request.Content!.ReadAsStringAsync(ct);
                 LoginCookie = string.Join("; ", request.Headers.GetValues("Cookie"));
                 LoginReferrer = request.Headers.Referrer;
+                if (CsrfRefused)
+                {
+                    return new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("CSRF verification failed.") };
+                }
+
                 if (!acceptLogin)
                 {
                     // Django shows the form again, with an error and no session.
