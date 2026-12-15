@@ -87,14 +87,14 @@ $env:PLANETARIUM_TEST_MYSQL = "server=localhost;port=3306;user=root;password=YOU
 ### Schema changes
 
 Migrations are kept separately for MySQL and SQLite. After changing the model, add one for each and
-refresh the scripts in `docs/sql/`:
+refresh the scripts in `course-project/sql/`:
 
 ```bash
 dotnet ef migrations add <Name> --project src/Planetarium.Data --context MySqlPlanetariumDbContext --output-dir Migrations/MySql
 dotnet ef migrations add <Name> --project src/Planetarium.Data --context SqlitePlanetariumDbContext --output-dir Migrations/Sqlite
 ```
 
-[docs/COURSE-NOTES.md](docs/COURSE-NOTES.md) explains where each SQL query lives and how to run it by hand.
+[course-project/COURSE-NOTES.md](course-project/COURSE-NOTES.md) explains where each SQL query lives and how to run it by hand.
 
 ## Branches (Git Flow)
 
@@ -155,8 +155,8 @@ Commits before December 2026 use plain messages; the convention applies from the
 - The maintainer reviews and merges every PR.
 
 ### Checklist for changes to the data layer
-- Both query modes are implemented: `Sql` and `Linq` (see [docs/COURSE-NOTES.md](docs/COURSE-NOTES.md)).
-- Schema changes have a migration for **both** MySQL and SQLite, and `docs/sql/` is refreshed.
+- Both query modes are implemented: `Sql` and `Linq` (see [course-project/COURSE-NOTES.md](course-project/COURSE-NOTES.md)).
+- Schema changes have a migration for **both** MySQL and SQLite, and `course-project/sql/` is refreshed.
 - The shared repository tests pass; run them against MySQL as well (see [Tests](#tests)).
 
 ## Releases

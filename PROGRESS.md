@@ -10,7 +10,7 @@
     MySQL tests run only when `PLANETARIUM_TEST_MYSQL` is set (see CLAUDE.md).
   - Minimal Blazor shell: home page shows provider, query mode and database status.
   - Dockerfile and `compose.dev.yaml` (MySQL 8.4, optional `app` profile).
-  - Docs: CLAUDE.md, docs/BRIEF.md, docs/COURSE-NOTES.md, docs/sql schema scripts, REFLECTION.md template.
+  - Docs: CLAUDE.md, docs/BRIEF.md, course-project/COURSE-NOTES.md, course-project/sql schema scripts, REFLECTION.md template.
 - README rewritten as a project description (audience, v1 features, glossary, disclaimers incl. AI disclaimer).
 - INSTALLATION.md: requirements, Docker and from-source setup, configuration reference, database, tests, troubleshooting.
   The SQLite `docker run` example was verified against the built image.
@@ -46,7 +46,7 @@
 
 ## In progress
 - `feature/data-model` ready for PR into `develop` (from the user's `temp/data-model`, which can be deleted
-  once merged): the course data model in [docs/DATA-MODEL.md](docs/DATA-MODEL.md), steps 1-6 decided with
+  once merged): the course data model in [course-project/DATA-MODEL.md](course-project/DATA-MODEL.md), steps 1-6 decided with
   the user, schema built (14 tables, `DataModelV1` migration for MySQL and SQLite, hand-edits documented in
   step 7), launch world replaces `is_active`, the hand-written SQL lives in `Repositories/Sql/Queries/`
   and the `RawSql` query mode is renamed `Sql` (old value still accepted). 52/52 tests pass on SQLite and
@@ -140,7 +140,7 @@ The course work is done: the database, the SQL, the demo data and REFLECTION.md.
    - Choices by the user: "your campaigns" story with ~6 systems, fixed dates (Sept-Dec 2026), plain
      INSERTs, and a separate script loaded and removed from the UI (Settings > Course demo data), to be
      removed after the presentation.
-   - `docs/sql/seed.sql` + `seed-remove.sql` (ids from 1001, `demo/` secrets, `demo.loaded` marker),
+   - `course-project/sql/seed.sql` + `seed-remove.sql` (ids from 1001, `demo/` secrets, `demo.loaded` marker),
      embedded in Planetarium.Data, run by `Demo/DemoData.cs` in one transaction. Test
      `Demo_data_loads_next_to_real_data_and_removes_only_itself`; 120/120 tests pass on SQLite and MySQL.
      Checked in the UI on SQLite. Remove `Demo/`, the embedded resources and the Settings section after
@@ -158,7 +158,7 @@ The course work is done: the database, the SQL, the demo data and REFLECTION.md.
      database and runs the migrations), no report user, injection shown with a write-up plus tests, the
      write-up in REFLECTION.md (marked as Claude's draft for the user to rewrite).
    - `ConnectionStrings:MySqlMigrations` (optional), users created by an inline MySQL init script in
-     `deploy/compose.yaml` and `compose.dev.yaml`, `docs/sql/security.sql`, `MySqlPrivilegeTests`,
+     `deploy/compose.yaml` and `compose.dev.yaml`, `course-project/sql/security.sql`, `MySqlPrivilegeTests`,
      more injection tests. 123/123 Data tests on MySQL 8.4. Fresh install and the documented 0.1.0
      upgrade (rename `planetarium` to `planetarium_migrator`, add `planetarium_app`) both tested on a
      throwaway stack.
@@ -211,7 +211,9 @@ The course work is done: the database, the SQL, the demo data and REFLECTION.md.
    (now DATA-MODEL.md, step 8).
 8. `feature/reflection` (2026-12-15): REFLECTION.md written from the user's own answers, and the criteria
    map removed (user's choice). Then the final course release into `main`, tagged: the version to be graded.
-9. After grading, a new version without the course files: `docs/COURSE-NOTES.md`, the demo data
+   Merged as PR #18. `feature/course-folder`: the course documents and SQL scripts moved from `docs/` (and
+   REFLECTION.md from the root) to `course-project/`, with a README as index. `docs/` keeps BRIEF.md.
+9. After grading, a new version without the course files: `course-project/COURSE-NOTES.md`, the demo data
    (`Demo/`, `seed.sql`, `seed-remove.sql`, the Settings section), and the SQL query mode and MySQL.
 10. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
@@ -237,7 +239,7 @@ The course work is done: the database, the SQL, the demo data and REFLECTION.md.
 
 ## Decisions
 - EF Core only. The SQL query mode (called `RawSql` until 2026-12-10, still accepted) runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`
-  so the teacher can copy each query straight into a DB tool (see docs/COURSE-NOTES.md).
+  so the teacher can copy each query straight into a DB tool (see course-project/COURSE-NOTES.md).
 - EF Core migrations own the schema, one migration set per provider.
 - Query mode is a single global setting read at startup.
 - Repositories use `IDbContextFactory` (one short-lived context per operation; Blazor Server circuits are long-lived).

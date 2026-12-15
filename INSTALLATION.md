@@ -144,8 +144,8 @@ Without a saved login, paste a timed download URL from foundryvtt.com in the for
 
 For the database course presentation, **Settings > Course demo data** loads example data into every
 table: six systems with worlds, licences, three months of backups, jobs, events and alerts
-(`docs/sql/seed.sql`). It sits next to your real systems and **Remove demo data** deletes only the
-demo rows (`docs/sql/seed-remove.sql`). Demo systems have no Foundry server, so they show as
+(`course-project/sql/seed.sql`). It sits next to your real systems and **Remove demo data** deletes only the
+demo rows (`course-project/sql/seed-remove.sql`). Demo systems have no Foundry server, so they show as
 "No container". Load it to try the Event log and its reports. This section is removed after the course.
 
 ### Database users
