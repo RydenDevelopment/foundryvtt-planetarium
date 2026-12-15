@@ -10,7 +10,7 @@
     MySQL tests run only when `PLANETARIUM_TEST_MYSQL` is set (see CLAUDE.md).
   - Minimal Blazor shell: home page shows provider, query mode and database status.
   - Dockerfile and `compose.dev.yaml` (MySQL 8.4, optional `app` profile).
-  - Docs: CLAUDE.md, docs/BRIEF.md, docs/COURSE-NOTES.md, docs/sql schema scripts, REFLECTION.md template.
+  - Docs: CLAUDE.md, docs/BRIEF.md, course-project/COURSE-NOTES.md, course-project/sql schema scripts, REFLECTION.md template.
 - README rewritten as a project description (audience, v1 features, glossary, disclaimers incl. AI disclaimer).
 - INSTALLATION.md: requirements, Docker and from-source setup, configuration reference, database, tests, troubleshooting.
   The SQLite `docker run` example was verified against the built image.
@@ -46,7 +46,7 @@
 
 ## In progress
 - `feature/data-model` ready for PR into `develop` (from the user's `temp/data-model`, which can be deleted
-  once merged): the course data model in [docs/DATA-MODEL.md](docs/DATA-MODEL.md), steps 1-6 decided with
+  once merged): the course data model in [course-project/DATA-MODEL.md](../course-project/DATA-MODEL.md), steps 1-6 decided with
   the user, schema built (14 tables, `DataModelV1` migration for MySQL and SQLite, hand-edits documented in
   step 7), launch world replaces `is_active`, the hand-written SQL lives in `Repositories/Sql/Queries/`
   and the `RawSql` query mode is renamed `Sql` (old value still accepted). 52/52 tests pass on SQLite and
@@ -132,28 +132,15 @@
   Not covered by automated tests: WorldScanner's sync (lives in Web, which has no test project).
 
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
-The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
-sorting and paging, JOINs, a GROUP BY report, a VIEW, explicit and parameterised SQL from C#, security,
-design reasoning) come before every other increment. The user makes the design choices and must be able
-to explain them, so each decision is put to the user, never made silently.
-
-Plan:
-1. Day 1: DATA-MODEL steps 4-6 (columns and types, keys and constraints, normalisation), then EF
-   migrations for both providers and refreshed `docs/sql/*-schema.sql`.
-2. Day 2: seed data (`docs/sql/seed.sql`), the course queries (search with LIKE + paging, JOINs,
-   GROUP BY report, VIEW) and the C# repositories that run them (Sql + Linq).
-3. Day 3: a small UI to demo it (Instances page with search and paging, Backups report) and the course
-   report (application description, security: privileges, SQL injection, referential integrity).
-- Scope: all 13 tables get a schema and seed data; C# code only where the criteria need it
-  (instances, licences, worlds, backups). Events, notifications and schedules stay schema + seed only.
-- CI pipeline is postponed until after the deadline.
+The course work is done: the database, the SQL, the demo data and REFLECTION.md. Left: the final release to
+`main`, which is the version to be graded (see Next step, item 8).
 
 ## Next step
 1. `feature/course-sql` (from develop after PR #8 was merged): seed data done (2026-12-11).
    - Choices by the user: "your campaigns" story with ~6 systems, fixed dates (Sept-Dec 2026), plain
      INSERTs, and a separate script loaded and removed from the UI (Settings > Course demo data), to be
      removed after the presentation.
-   - `docs/sql/seed.sql` + `seed-remove.sql` (ids from 1001, `demo/` secrets, `demo.loaded` marker),
+   - `course-project/sql/seed.sql` + `seed-remove.sql` (ids from 1001, `demo/` secrets, `demo.loaded` marker),
      embedded in Planetarium.Data, run by `Demo/DemoData.cs` in one transaction. Test
      `Demo_data_loads_next_to_real_data_and_removes_only_itself`; 120/120 tests pass on SQLite and MySQL.
      Checked in the UI on SQLite. Remove `Demo/`, the embedded resources and the Settings section after
@@ -171,7 +158,7 @@ Plan:
      database and runs the migrations), no report user, injection shown with a write-up plus tests, the
      write-up in REFLECTION.md (marked as Claude's draft for the user to rewrite).
    - `ConnectionStrings:MySqlMigrations` (optional), users created by an inline MySQL init script in
-     `deploy/compose.yaml` and `compose.dev.yaml`, `docs/sql/security.sql`, `MySqlPrivilegeTests`,
+     `deploy/compose.yaml` and `compose.dev.yaml`, `course-project/sql/security.sql`, `MySqlPrivilegeTests`,
      more injection tests. 123/123 Data tests on MySQL 8.4. Fresh install and the documented 0.1.0
      upgrade (rename `planetarium` to `planetarium_migrator`, add `planetarium_app`) both tested on a
      throwaway stack.
@@ -179,9 +166,6 @@ Plan:
      running this branch's compose file there, do the upgrade step in INSTALLATION.md (root password
      from `docker compose logs mysql`, before the mysql container is recreated) or use the
      `MYSQL_APP_USER`/`MYSQL_MIGRATOR_USER` fallback.
-   - Still to do for the course: the course report (app description, design reasoning), the user's
-     REFLECTION.md, the demo script and a run-through. Done: where each criterion is met
-     (`docs/COURSE-CRITERIA.md`, PR #11).
 4. `feature/vault-backups` (from develop after PR #11 was merged): the Vault and Backups pages show
    the demo data (2026-12-14). Read-only for now; each list is a section with room for its add/edit/delete
    actions later.
@@ -221,7 +205,19 @@ Plan:
    uploading its build cache after the push and was cancelled; `bugfix/publish-cache` caps the cache
    upload (5 min, errors ignored) and the build step (30 min).
    Release 0.5.1 (2026-12-14) checks that fix: PR into `main`, then tag `v0.5.1`, then merge back.
-7. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
+7. Last check before handing in (2026-12-14), `bugfix/docs-match-app`: schema files match the
+   migrations, 195/195 data tests on SQLite and MySQL 8.4. Docs fixed where they no longer matched the app
+   (Keys query, Vault not read-only, server creation, 14 tables), and the known limitations listed
+   (now DATA-MODEL.md, step 8).
+8. `feature/reflection` (2026-12-15): REFLECTION.md written from the user's own answers, and the criteria
+   map removed (user's choice). Then the final course release into `main`, tagged: the version to be graded.
+   Merged as PR #18. `feature/course-folder`: the course documents and SQL scripts moved from `docs/` (and
+   REFLECTION.md from the root) to `course-project/`, with a README as index. `docs/` keeps BRIEF.md and
+   this file (moved there in the 0.6.0 release).
+   Release 0.6.0 (2026-12-15), the version to be graded: PR into `main`, then tag `v0.6.0`, then merge back.
+9. After grading, a new version without the course files: `course-project/COURSE-NOTES.md`, the demo data
+   (`Demo/`, `seed.sql`, `seed-remove.sql`, the Settings section), and the SQL query mode and MySQL.
+10. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
 
 ## Later (to-do)
@@ -245,7 +241,7 @@ Plan:
 
 ## Decisions
 - EF Core only. The SQL query mode (called `RawSql` until 2026-12-10, still accepted) runs hand-written SQL through `FromSqlRaw`/`ExecuteSqlRaw`
-  so the teacher can copy each query straight into a DB tool (see docs/COURSE-NOTES.md).
+  so the teacher can copy each query straight into a DB tool (see course-project/COURSE-NOTES.md).
 - EF Core migrations own the schema, one migration set per provider.
 - Query mode is a single global setting read at startup.
 - Repositories use `IDbContextFactory` (one short-lived context per operation; Blazor Server circuits are long-lived).

@@ -7,7 +7,7 @@ using Planetarium.Data;
 namespace Planetarium.Data.Tests;
 
 /// <summary>
-/// Least privilege on MySQL (docs/sql/security.sql): the migrations run as a user that owns the
+/// Least privilege on MySQL (course-project/sql/security.sql): the migrations run as a user that owns the
 /// database, the app runs as a user with only SELECT, INSERT, UPDATE and DELETE. Checks that the
 /// app works as that user and that changing the schema is refused.
 /// Runs only when PLANETARIUM_TEST_MYSQL is set; the user in it needs CREATE USER and GRANT OPTION

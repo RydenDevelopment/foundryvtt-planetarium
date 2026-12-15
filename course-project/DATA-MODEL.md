@@ -1,10 +1,10 @@
 # Data model
 
 Decisions about what Planetarium stores and how the tables are set up, made step by step.
-Each decision records what was chosen; the reasoning behind it is in [REFLECTION.md](../REFLECTION.md).
+Each decision records what was chosen; the reasoning behind it is in [REFLECTION.md](REFLECTION.md).
 
 Steps: (1) what is stored, (2) entities for v1, (3) relationships, (4) columns and types,
-(5) keys and constraints, (6) normalisation check, (7) SQL.
+(5) keys and constraints, (6) normalisation check, (7) SQL, (8) known limitations.
 
 ## 1. What is stored
 
@@ -597,7 +597,7 @@ settings are added and removed with app versions without a schema change, and on
 
 ### Schema (done 2026-12-10)
 The model is built with EF Core and created by the `DataModelV1` migration for each provider; the result
-is in [docs/sql/mysql-schema.sql](sql/mysql-schema.sql) and [docs/sql/sqlite-schema.sql](sql/sqlite-schema.sql).
+is in [course-project/sql/mysql-schema.sql](sql/mysql-schema.sql) and [course-project/sql/sqlite-schema.sql](sql/sqlite-schema.sql).
 Verified on MySQL 8.4 and SQLite: every repository test passes in both query modes on both databases,
 and a 0.1.0 database with data upgrades cleanly.
 
@@ -644,7 +644,7 @@ One row per backup, with:
   for the Linq query mode.
 
 ### Course queries (done 2026-12-11)
-- Test data: `docs/sql/seed.sql` (removal: `seed-remove.sql`).
+- Test data: `course-project/sql/seed.sql` (removal: `seed-remove.sql`).
 - Search with `LIKE`, sorting and paging, with JOINs: `InstanceQueries.Search`.
 - `GROUP BY` reports: `BackupOverviewQueries.BackupsPerSystem` (on the view) and
   `EventQueries.EventsPerSystem` (with a derived table).
@@ -653,5 +653,17 @@ One row per backup, with:
 ### Security (2026-12-12)
 Two MySQL users, chosen by the user: `planetarium_app` (`SELECT, INSERT, UPDATE, DELETE`) for the app
 and `planetarium_migrator` (owns the database) for the migrations; no separate report user. Script:
-[docs/sql/security.sql](sql/security.sql). The write-up (SQL injection, least privilege, the `ON DELETE`
-rules above) is in [REFLECTION.md](../REFLECTION.md#security-course-criterion-13).
+[course-project/sql/security.sql](sql/security.sql). The write-up (SQL injection, least privilege, the `ON DELETE`
+rules above) is in [REFLECTION.md](REFLECTION.md#security).
+
+## 8. Known limitations
+
+| Limitation | Why, and what it means |
+|---|---|
+| MySQL and the SQL query mode are temporary | They are there for the course. Afterwards the `Sql` mode is removed and the app moves to SQLite, so both modes are kept equal by the same tests until then |
+| Nine tables are filled only by the test data | The app writes `instances`, `worlds`, `licences`, `secrets` and `settings`. `jobs`, `events`, `event_deliveries`, `backups`, `backup_copies`, `backup_destinations`, `backup_schedules`, `backup_schedule_destinations` and `notification_targets` have their schema, constraints and queries, but taking backups and sending alerts come in later versions. Until then the Backups pages and the Event log show the demo data |
+| Demo secrets can't be read | `seed.sql` stores `DEMO-NOT-A-REAL-SECRET` instead of ciphertext, because encrypted values only work with the key ring they were made with. The demo licences and keys list fine, but their values can't be read or used |
+| Secrets depend on the key ring | The encryption keys are in Planetarium's data volume, not in the database. A database restored without the same key ring can't read its secrets, which then have to be set again. The two must be backed up together |
+| `secrets` and `settings` are key/value tables | A deliberate choice (step 6): each row is one value, so the database can't check the type or meaning of a value; the C# code does |
+| Renaming a key copies its row | A key's name is the primary key other tables point at. Rather than adding `ON UPDATE CASCADE` to four foreign keys, a rename inserts a copy under the new name, moves the references and deletes the old row, all in one transaction |
+| No admin user name for Foundry 14 | Foundry 14 can require a user name as well as the admin key, but the `felddy/foundryvtt` image rewrites Foundry's options on every start and has no setting for it. Servers use the admin key only |

@@ -1,7 +1,5 @@
 # Course notes: where the SQL is and how to run it
 
-Which file, query and test meets each course criterion: [COURSE-CRITERIA.md](COURSE-CRITERIA.md).
-
 Planetarium can run every database query as hand-written SQL (for the course) or as EF Core LINQ.
 The switch is `Storage:QueryMode` in `src/Planetarium.Web/appsettings.json`:
 
@@ -34,13 +32,13 @@ never pasted into the SQL text, which is what protects against SQL injection. Pa
 `@Take` (`LIMIT @Take OFFSET @Skip`), and a page is never larger than 200 rows.
 
 Security (privileges, SQL injection, referential integrity): the users and grants are in
-[sql/security.sql](sql/security.sql), the reasoning in [REFLECTION.md](../REFLECTION.md#security-course-criterion-13).
+[sql/security.sql](sql/security.sql), the reasoning in [REFLECTION.md](REFLECTION.md#security).
 
-The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`; the design behind it is in
+The schema itself (CREATE TABLE etc.) is in `course-project/sql/mysql-schema.sql`; the design behind it is in
 [DATA-MODEL.md](DATA-MODEL.md).
 
 ## Test data (seed)
-`docs/sql/seed.sql` fills all 14 tables with a realistic story: a home server running six Foundry
+`course-project/sql/seed.sql` fills all 14 tables with a realistic story: a home server running six Foundry
 systems (Rime of the Frostmaiden, Curse of Strahd, Waterdeep: Dragon Heist, Kingmaker, One-shots and the
 archived Tomb of Annihilation) from September to December 2026. It has 11 worlds, two licences that are
 each shared by two systems, weekly backups to a NAS and Backblaze B2 (77 backups, 107 copies, 82 jobs),
@@ -62,7 +60,7 @@ Shown in Planetarium under **Event log > Reports**: pick a report, press Generat
   its copies are Verified, Copied, Pending or Failed. It joins `backups`, `instances`, `worlds`, `jobs`
   and `backup_copies` with LEFT JOINs, so a backup whose system was deleted still shows (under the name
   it was made under, via `COALESCE`). EF never creates views, so the `CREATE VIEW` is hand-written in
-  the `BackupOverviewView` migration (the same SQL for MySQL and SQLite) and is in `docs/sql/*-schema.sql`.
+  the `BackupOverviewView` migration (the same SQL for MySQL and SQLite) and is in `course-project/sql/*-schema.sql`.
   Try it: `SELECT * FROM v_backup_overview ORDER BY created_utc DESC LIMIT 10;`
 - **Backups per system** (`Queries/BackupOverview.cs`): reads the view and groups by system with
   `COUNT`, `SUM`, `AVG` and `MAX`, largest total first.
@@ -73,15 +71,18 @@ Shown in Planetarium under **Event log > Reports**: pick a report, press Generat
   which reads the view as a keyless entity); the tests check that both give the same numbers.
 
 ## The Vault and Backups pages (JOINs, M:N, derived tables)
-Read-only lists of the demo data, each a section that add/edit/delete will be added to later.
+The Vault adds, renames and deletes licences and keys; the Backups sections are read-only lists of the demo data.
 
 - **Licences** (`VaultQueries.Licences` + `LicensedSystems`): a page of licences, then the systems that use
   them. The second query picks the same page of licences again in a derived table
   (`JOIN (SELECT id FROM licences ORDER BY label, id LIMIT @Take OFFSET @Skip) p`), so it reads only
   those licences' systems. A licence with two or more systems is shown as Shared.
-- **Keys** (`VaultQueries.Secrets`): every secret with one `LEFT JOIN` per table that keeps a key in it.
-  Those columns are `UNIQUE`, so a secret matches at most one row per table and no row is repeated; `CASE`
-  names the table that matched and `COALESCE` its label. The value is never selected.
+- **Keys** (`VaultQueries.Keys`): every key with one `LEFT JOIN` per table that keeps a key in it (instances,
+  destinations, notification targets). Those columns are `UNIQUE`, so a key matches at most one row per
+  table and no row is repeated; `CASE` names the table that matched and `COALESCE` its label. Licence keys
+  are left out with `WHERE NOT EXISTS (SELECT 1 FROM licences ...)` (the Licences section has them), and so
+  is the foundryvtt.com login (its own section). The value is never selected. `VaultQueries.Secrets` lists
+  every secret with a fourth join on licences; only the tests use it.
 - **History** (`BackupQueries.History`): the view, newest first, with an optional system filter
   (`WHERE @System IS NULL OR instance_name = @System`).
 - **Schedules** (`BackupQueries.Schedules` + `ScheduleDestinations`): the M:N between schedules and

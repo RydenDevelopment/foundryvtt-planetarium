@@ -14,7 +14,7 @@
 
 -- Marker: the demo data is loaded (Planetarium checks for this row).
 INSERT INTO settings (name, value, updated_utc) VALUES
-    ('demo.loaded', 'Course demo data from docs/sql/seed.sql', '2026-12-11 12:00:00');
+    ('demo.loaded', 'Course demo data from course-project/sql/seed.sql', '2026-12-11 12:00:00');
 
 -- Placeholders only: Planetarium never shows secret values, and these are not real keys.
 INSERT INTO secrets (name, value_encrypted, updated_utc) VALUES

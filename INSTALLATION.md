@@ -7,7 +7,7 @@
 Building from source and running the tests are covered in [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
 
 > **Early preview.** Planetarium finds and controls your existing Foundry containers. Creating new
-> servers, backups and the tunnel come in later versions.
+> servers is a preview; backups and the tunnel come in later versions.
 > See the [releases](https://github.com/RydenDevelopment/foundryvtt-planetarium/releases) for what each version adds.
 
 ## Quick setup
@@ -62,7 +62,7 @@ To change a default, create a file called `.env` next to `compose.yaml`
 | Variable | Default | What it does |
 |---|---|---|
 | `PLANETARIUM_PORT` | `127.0.0.1:31000` | Where the web interface is available. The default only allows this computer. |
-| `PLANETARIUM_TAG` | `latest` | Planetarium version to run, e.g. `0.5.1` |
+| `PLANETARIUM_TAG` | `latest` | Planetarium version to run, e.g. `0.6.0` |
 | `TZ` | `UTC` | Time zone, e.g. `Europe/Stockholm` |
 | `MYSQL_APP_PASSWORD` | `planetarium-app` | Password of `planetarium_app`, the database user Planetarium runs as. Set it before the first start (see [Database users](#database-users)). No quotes. |
 | `MYSQL_PASSWORD` | `planetarium` | Password of `planetarium_migrator`, the database user that updates the tables. Set it before the first start. No quotes. |
@@ -144,8 +144,8 @@ Without a saved login, paste a timed download URL from foundryvtt.com in the for
 
 For the database course presentation, **Settings > Course demo data** loads example data into every
 table: six systems with worlds, licences, three months of backups, jobs, events and alerts
-(`docs/sql/seed.sql`). It sits next to your real systems and **Remove demo data** deletes only the
-demo rows (`docs/sql/seed-remove.sql`). Demo systems have no Foundry server, so they show as
+(`course-project/sql/seed.sql`). It sits next to your real systems and **Remove demo data** deletes only the
+demo rows (`course-project/sql/seed-remove.sql`). Demo systems have no Foundry server, so they show as
 "No container". Load it to try the Event log and its reports. This section is removed after the course.
 
 ### Database users
