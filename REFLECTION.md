@@ -106,7 +106,7 @@ MySQL can provide might be needed. Users in this case means the accounts that co
 the people using the tool. In MySQL each connection can be limited to only the permissions it needs. MySQL
 also handles larger amounts of data, so that might be a reason to switch back.
 
-## Security (course criterion 13)
+## Security
 
 An SQL injection is when input from a user is dropped straight into the original query as an extension of
 it. This lets the user write their own queries and inject them into the database. At best it opens up a
