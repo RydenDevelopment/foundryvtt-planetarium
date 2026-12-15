@@ -147,6 +147,24 @@ it's an internal tool.
 
 ## Trade-offs and risks
 
+I think the biggest trade-off was replacing a known workflow with a new approach. That is needed to learn
+new things and to understand when to use which approach. But it also cost time and energy, with a risk of
+adding things to the project that might not be optimal. You don't know what you don't know, so some choices
+are made with incomplete information.
+
+The course required a complete database, with tables, foreign keys and so on, to show a fundamental
+understanding of how it all fits together. My approach was to build out the whole database structure and
+show in code that it works, even where the application only reads the data so far.
+
+Giving a tool access to administer containers always comes with a certain risk, since deleting a server in
+Planetarium also deletes its content. This goes back to the point about ease of use versus risk. The idea
+is again that it should be used as an internal system and be restricted in that way, unless you know what
+you are doing.
+
+Setting up new Foundry servers depends on the image that felddy publishes. If the way to access it changes,
+the tool can't set up new instances until a patch is made and published. The core functionality of
+monitoring the servers that already exist should still work.
+
 ## What I learned
 
 ## What I would do differently
