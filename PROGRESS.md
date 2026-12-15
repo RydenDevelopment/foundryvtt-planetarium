@@ -132,21 +132,8 @@
   Not covered by automated tests: WorldScanner's sync (lives in Web, which has no test project).
 
 ## Course deadline: Wednesday 2026-12-16 (2-3 working days available)
-The course criteria (14 points: ER diagram, tables and keys, 1:N and M:N, test data, CRUD, WHERE/LIKE,
-sorting and paging, JOINs, a GROUP BY report, a VIEW, explicit and parameterised SQL from C#, security,
-design reasoning) come before every other increment. The user makes the design choices and must be able
-to explain them, so each decision is put to the user, never made silently.
-
-Plan:
-1. Day 1: DATA-MODEL steps 4-6 (columns and types, keys and constraints, normalisation), then EF
-   migrations for both providers and refreshed `docs/sql/*-schema.sql`.
-2. Day 2: seed data (`docs/sql/seed.sql`), the course queries (search with LIKE + paging, JOINs,
-   GROUP BY report, VIEW) and the C# repositories that run them (Sql + Linq).
-3. Day 3: a small UI to demo it (Instances page with search and paging, Backups report) and the course
-   report (application description, security: privileges, SQL injection, referential integrity).
-- Scope: all 14 tables get a schema and seed data; C# code only where the criteria need it
-  (instances, licences, worlds, backups). Events, notifications and schedules stay schema + seed only.
-- CI pipeline is postponed until after the deadline.
+The course work is done: the database, the SQL, the demo data and REFLECTION.md. Left: the final release to
+`main`, which is the version to be graded (see Next step, item 8).
 
 ## Next step
 1. `feature/course-sql` (from develop after PR #8 was merged): seed data done (2026-12-11).
@@ -179,9 +166,6 @@ Plan:
      running this branch's compose file there, do the upgrade step in INSTALLATION.md (root password
      from `docker compose logs mysql`, before the mysql container is recreated) or use the
      `MYSQL_APP_USER`/`MYSQL_MIGRATOR_USER` fallback.
-   - Still to do for the course: the course report (app description, design reasoning), the user's
-     REFLECTION.md, the demo script and a run-through. Done: where each criterion is met
-     (`docs/COURSE-CRITERIA.md`, PR #11).
 4. `feature/vault-backups` (from develop after PR #11 was merged): the Vault and Backups pages show
    the demo data (2026-12-14). Read-only for now; each list is a section with room for its add/edit/delete
    actions later.
@@ -223,9 +207,13 @@ Plan:
    Release 0.5.1 (2026-12-14) checks that fix: PR into `main`, then tag `v0.5.1`, then merge back.
 7. Last check before handing in (2026-12-14), `bugfix/docs-match-app`: schema files match the
    migrations, 195/195 data tests on SQLite and MySQL 8.4. Docs fixed where they no longer matched the app
-   (Keys query, Vault not read-only, server creation, 14 tables), and a "Known limitations" table added to
-   COURSE-CRITERIA.md (a draft to reword before handing in).
-8. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
+   (Keys query, Vault not read-only, server creation, 14 tables), and the known limitations listed
+   (now DATA-MODEL.md, step 8).
+8. `feature/reflection` (2026-12-15): REFLECTION.md written from the user's own answers, and the criteria
+   map removed (user's choice). Then the final course release into `main`, tagged: the version to be graded.
+9. After grading, a new version without the course files: `docs/COURSE-NOTES.md`, the demo data
+   (`Demo/`, `seed.sql`, `seed-remove.sql`, the Settings section), and the SQL query mode and MySQL.
+10. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
    the `foundry-integration` secrets).
 
 ## Later (to-do)
