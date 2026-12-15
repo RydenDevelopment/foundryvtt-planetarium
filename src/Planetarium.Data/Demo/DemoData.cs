@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace Planetarium.Data.Demo;
 
 /// <summary>
-/// Temporary, for the course presentation: loads and removes the demo data in docs/sql/seed.sql and
-/// docs/sql/seed-remove.sql. Each script runs as written, in one transaction, on whichever database
+/// Temporary, for the course presentation: loads and removes the demo data in course-project/sql/seed.sql and
+/// course-project/sql/seed-remove.sql. Each script runs as written, in one transaction, on whichever database
 /// Planetarium uses; if any statement fails nothing is kept. Remove this (and the Settings section)
 /// after the course.
 /// </summary>

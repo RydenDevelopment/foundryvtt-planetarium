@@ -84,7 +84,7 @@ services:
 
 configs:
   # Runs once, when MySQL starts on an empty volume. Least privilege: the app user may only
-  # read and write rows, never create, change or drop tables. See docs/sql/security.sql.
+  # read and write rows, never create, change or drop tables. See course-project/sql/security.sql.
   mysql-app-user:
     content: |
       CREATE USER '${MYSQL_APP_USER:-planetarium_app}'@'%' IDENTIFIED BY '${MYSQL_APP_PASSWORD:-planetarium-app}';

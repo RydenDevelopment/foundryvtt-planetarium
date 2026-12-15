@@ -32,13 +32,13 @@ never pasted into the SQL text, which is what protects against SQL injection. Pa
 `@Take` (`LIMIT @Take OFFSET @Skip`), and a page is never larger than 200 rows.
 
 Security (privileges, SQL injection, referential integrity): the users and grants are in
-[sql/security.sql](sql/security.sql), the reasoning in [REFLECTION.md](../REFLECTION.md#security).
+[sql/security.sql](sql/security.sql), the reasoning in [REFLECTION.md](REFLECTION.md#security).
 
-The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`; the design behind it is in
+The schema itself (CREATE TABLE etc.) is in `course-project/sql/mysql-schema.sql`; the design behind it is in
 [DATA-MODEL.md](DATA-MODEL.md).
 
 ## Test data (seed)
-`docs/sql/seed.sql` fills all 14 tables with a realistic story: a home server running six Foundry
+`course-project/sql/seed.sql` fills all 14 tables with a realistic story: a home server running six Foundry
 systems (Rime of the Frostmaiden, Curse of Strahd, Waterdeep: Dragon Heist, Kingmaker, One-shots and the
 archived Tomb of Annihilation) from September to December 2026. It has 11 worlds, two licences that are
 each shared by two systems, weekly backups to a NAS and Backblaze B2 (77 backups, 107 copies, 82 jobs),
@@ -60,7 +60,7 @@ Shown in Planetarium under **Event log > Reports**: pick a report, press Generat
   its copies are Verified, Copied, Pending or Failed. It joins `backups`, `instances`, `worlds`, `jobs`
   and `backup_copies` with LEFT JOINs, so a backup whose system was deleted still shows (under the name
   it was made under, via `COALESCE`). EF never creates views, so the `CREATE VIEW` is hand-written in
-  the `BackupOverviewView` migration (the same SQL for MySQL and SQLite) and is in `docs/sql/*-schema.sql`.
+  the `BackupOverviewView` migration (the same SQL for MySQL and SQLite) and is in `course-project/sql/*-schema.sql`.
   Try it: `SELECT * FROM v_backup_overview ORDER BY created_utc DESC LIMIT 10;`
 - **Backups per system** (`Queries/BackupOverview.cs`): reads the view and groups by system with
   `COUNT`, `SUM`, `AVG` and `MAX`, largest total first.

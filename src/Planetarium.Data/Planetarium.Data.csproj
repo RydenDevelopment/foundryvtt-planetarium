@@ -6,10 +6,10 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <!-- Course demo data (temporary): the scripts in docs/sql, built into the assembly for Settings > Course demo data. -->
+  <!-- Course demo data (temporary): the scripts in course-project/sql, built into the assembly for Settings > Course demo data. -->
   <ItemGroup>
-    <EmbeddedResource Include="..\..\docs\sql\seed.sql" LogicalName="Planetarium.Data.Demo.seed.sql" />
-    <EmbeddedResource Include="..\..\docs\sql\seed-remove.sql" LogicalName="Planetarium.Data.Demo.seed-remove.sql" />
+    <EmbeddedResource Include="..\..\course-project\sql\seed.sql" LogicalName="Planetarium.Data.Demo.seed.sql" />
+    <EmbeddedResource Include="..\..\course-project\sql\seed-remove.sql" LogicalName="Planetarium.Data.Demo.seed-remove.sql" />
   </ItemGroup>
 
   <ItemGroup>

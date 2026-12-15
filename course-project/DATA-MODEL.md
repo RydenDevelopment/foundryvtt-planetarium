@@ -1,7 +1,7 @@
 # Data model
 
 Decisions about what Planetarium stores and how the tables are set up, made step by step.
-Each decision records what was chosen; the reasoning behind it is in [REFLECTION.md](../REFLECTION.md).
+Each decision records what was chosen; the reasoning behind it is in [REFLECTION.md](REFLECTION.md).
 
 Steps: (1) what is stored, (2) entities for v1, (3) relationships, (4) columns and types,
 (5) keys and constraints, (6) normalisation check, (7) SQL, (8) known limitations.
@@ -597,7 +597,7 @@ settings are added and removed with app versions without a schema change, and on
 
 ### Schema (done 2026-12-10)
 The model is built with EF Core and created by the `DataModelV1` migration for each provider; the result
-is in [docs/sql/mysql-schema.sql](sql/mysql-schema.sql) and [docs/sql/sqlite-schema.sql](sql/sqlite-schema.sql).
+is in [course-project/sql/mysql-schema.sql](sql/mysql-schema.sql) and [course-project/sql/sqlite-schema.sql](sql/sqlite-schema.sql).
 Verified on MySQL 8.4 and SQLite: every repository test passes in both query modes on both databases,
 and a 0.1.0 database with data upgrades cleanly.
 
@@ -644,7 +644,7 @@ One row per backup, with:
   for the Linq query mode.
 
 ### Course queries (done 2026-12-11)
-- Test data: `docs/sql/seed.sql` (removal: `seed-remove.sql`).
+- Test data: `course-project/sql/seed.sql` (removal: `seed-remove.sql`).
 - Search with `LIKE`, sorting and paging, with JOINs: `InstanceQueries.Search`.
 - `GROUP BY` reports: `BackupOverviewQueries.BackupsPerSystem` (on the view) and
   `EventQueries.EventsPerSystem` (with a derived table).
@@ -653,8 +653,8 @@ One row per backup, with:
 ### Security (2026-12-12)
 Two MySQL users, chosen by the user: `planetarium_app` (`SELECT, INSERT, UPDATE, DELETE`) for the app
 and `planetarium_migrator` (owns the database) for the migrations; no separate report user. Script:
-[docs/sql/security.sql](sql/security.sql). The write-up (SQL injection, least privilege, the `ON DELETE`
-rules above) is in [REFLECTION.md](../REFLECTION.md#security).
+[course-project/sql/security.sql](sql/security.sql). The write-up (SQL injection, least privilege, the `ON DELETE`
+rules above) is in [REFLECTION.md](REFLECTION.md#security).
 
 ## 8. Known limitations
 

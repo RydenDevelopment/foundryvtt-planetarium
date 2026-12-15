@@ -32,6 +32,7 @@ Read this file, `docs/BRIEF.md` and `PROGRESS.md`, then continue from "Next step
 - `src/Planetarium.Docker`: Docker access (Docker.DotNet.Enhanced): finding Foundry containers, `/api/status`, `DockerController`.
 - `tests/Planetarium.Data.Tests`: repository tests, run against both query modes on in-memory SQLite.
 - `tests/Planetarium.Docker.Tests`: the container rules (recognising Foundry, version, hostname), no Docker needed.
+- `course-project/`: the database course's documents and SQL scripts (reflection, data model, schema, seed); see its README.
 - `deploy/`: base stack (Planetarium, MySQL, docker-socket-proxy). Planetarium manages Foundry containers
   through the Docker API and never edits compose files. `deploy/testing/`: hand-written Foundry test stack.
 - Code uses plain names (`Instance`, `World`); themed terms (System, Atlas, Orbit, Eclipse) are UI-only.
@@ -57,7 +58,7 @@ A course requires MySQL and hand-written SQL. After the course: drop `QueryMode.
   dotnet ef migrations add <Name> --project src/Planetarium.Data --context MySqlPlanetariumDbContext --output-dir Migrations/MySql
   dotnet ef migrations add <Name> --project src/Planetarium.Data --context SqlitePlanetariumDbContext --output-dir Migrations/Sqlite
   ```
-  and refresh `docs/sql/*-schema.sql` with `dotnet ef migrations script`.
+  and refresh `course-project/sql/*-schema.sql` with `dotnet ef migrations script`.
 
 ## Commands
 - Build: `dotnet build`  Test: `dotnet test` (SQLite only; MySQL tests are skipped)
