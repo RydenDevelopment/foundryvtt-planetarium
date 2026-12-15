@@ -6,6 +6,18 @@ All notable changes to FoundryVTT Planetarium. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
+The version handed in for the database course. No change to how Planetarium works.
+
+### Changed
+- The course documents and SQL scripts are gathered in `course-project/`, with a README as index.
+  `PROGRESS.md` is now in `docs/`.
+- The reflection is finished, and the known limitations are listed in the data model.
+
+### Fixed
+- Docs that no longer matched the app: the Vault can be edited, and creating servers is a preview.
+
 ## [0.5.1] - 2026-12-14
 
 ### Fixed
@@ -95,7 +107,8 @@ First preview. Planetarium installs and runs, but doesn't manage Foundry servers
 - Web interface with a home page that shows whether Planetarium is connected to its database.
 - Optional settings for port, version and time zone through a `.env` file.
 
-[Unreleased]: https://github.com/RydenDevelopment/foundryvtt-planetarium/compare/v0.5.1...develop
+[Unreleased]: https://github.com/RydenDevelopment/foundryvtt-planetarium/compare/v0.6.0...develop
+[0.6.0]: https://github.com/RydenDevelopment/foundryvtt-planetarium/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/RydenDevelopment/foundryvtt-planetarium/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/RydenDevelopment/foundryvtt-planetarium/compare/v0.1.0...v0.5.0
 [0.1.0]: https://github.com/RydenDevelopment/foundryvtt-planetarium/releases/tag/v0.1.0

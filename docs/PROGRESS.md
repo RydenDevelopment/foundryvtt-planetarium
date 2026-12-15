@@ -213,7 +213,8 @@ The course work is done: the database, the SQL, the demo data and REFLECTION.md.
    map removed (user's choice). Then the final course release into `main`, tagged: the version to be graded.
    Merged as PR #18. `feature/course-folder`: the course documents and SQL scripts moved from `docs/` (and
    REFLECTION.md from the root) to `course-project/`, with a README as index. `docs/` keeps BRIEF.md and
-   this file (moved there in the 0.5.2 release).
+   this file (moved there in the 0.6.0 release).
+   Release 0.6.0 (2026-12-15), the version to be graded: PR into `main`, then tag `v0.6.0`, then merge back.
 9. After grading, a new version without the course files: `course-project/COURSE-NOTES.md`, the demo data
    (`Demo/`, `seed.sql`, `seed-remove.sql`, the Settings section), and the SQL query mode and MySQL.
 10. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks
