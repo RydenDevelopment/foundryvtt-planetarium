@@ -73,15 +73,18 @@ Shown in Planetarium under **Event log > Reports**: pick a report, press Generat
   which reads the view as a keyless entity); the tests check that both give the same numbers.
 
 ## The Vault and Backups pages (JOINs, M:N, derived tables)
-Read-only lists of the demo data, each a section that add/edit/delete will be added to later.
+The Vault adds, renames and deletes licences and keys; the Backups sections are read-only lists of the demo data.
 
 - **Licences** (`VaultQueries.Licences` + `LicensedSystems`): a page of licences, then the systems that use
   them. The second query picks the same page of licences again in a derived table
   (`JOIN (SELECT id FROM licences ORDER BY label, id LIMIT @Take OFFSET @Skip) p`), so it reads only
   those licences' systems. A licence with two or more systems is shown as Shared.
-- **Keys** (`VaultQueries.Secrets`): every secret with one `LEFT JOIN` per table that keeps a key in it.
-  Those columns are `UNIQUE`, so a secret matches at most one row per table and no row is repeated; `CASE`
-  names the table that matched and `COALESCE` its label. The value is never selected.
+- **Keys** (`VaultQueries.Keys`): every key with one `LEFT JOIN` per table that keeps a key in it (instances,
+  destinations, notification targets). Those columns are `UNIQUE`, so a key matches at most one row per
+  table and no row is repeated; `CASE` names the table that matched and `COALESCE` its label. Licence keys
+  are left out with `WHERE NOT EXISTS (SELECT 1 FROM licences ...)` (the Licences section has them), and so
+  is the foundryvtt.com login (its own section). The value is never selected. `VaultQueries.Secrets` lists
+  every secret with a fourth join on licences; only the tests use it.
 - **History** (`BackupQueries.History`): the view, newest first, with an optional system filter
   (`WHERE @System IS NULL OR instance_name = @System`).
 - **Schedules** (`BackupQueries.Schedules` + `ScheduleDestinations`): the M:N between schedules and

@@ -7,7 +7,7 @@
 Building from source and running the tests are covered in [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
 
 > **Early preview.** Planetarium finds and controls your existing Foundry containers. Creating new
-> servers, backups and the tunnel come in later versions.
+> servers is a preview; backups and the tunnel come in later versions.
 > See the [releases](https://github.com/RydenDevelopment/foundryvtt-planetarium/releases) for what each version adds.
 
 ## Quick setup

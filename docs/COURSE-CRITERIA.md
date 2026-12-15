@@ -36,7 +36,7 @@ All hand-written queries are in `src/Planetarium.Data/Repositories/Sql/Queries/`
 | Sorting | `InstanceQueries.Search`: `ORDER BY CASE WHEN @Sort = ... END` per column and direction, with `name, id` last for a stable order | Click the column headers on **Systems**. Test `Search_sorts_by_the_chosen_column_and_pages` |
 | Paging | `LIMIT @Take OFFSET @Skip` in `Search`, `GetPage` and `EventQueries.Latest`; `SearchCount` / `Count` for the page count; page size capped at 200 in C# (`Paging.MaxPageSize`) | Pager on **Systems** and **Event log**. Tests `GetPage_clamps_page_and_page_size`, `Event_log_pages_newest_first_with_system_names` |
 | JOINs | `InstanceQueries.Search`: `LEFT JOIN` licences, the launch world and worlds (a system may have none). The view joins five tables | Licence and launch world columns on **Systems**. Test `Search_joins_licence_and_launch_world_and_counts_worlds` |
-| M:N in a query | `BackupQueries.ScheduleDestinations` (schedules ↔ destinations through `backup_schedule_destinations`); `VaultQueries.Secrets` (four `LEFT JOIN`s, one per table that keeps a key) | **Backups > Schedules** "Copies to" column; **Vault > Keys**. Tests `Backup_schedules_list_their_world_and_destinations`, `Vault_lists_secrets_with_what_uses_them` |
+| M:N in a query | `BackupQueries.ScheduleDestinations` (schedules ↔ destinations through `backup_schedule_destinations`); `VaultQueries.Keys` (three `LEFT JOIN`s, one per table that keeps a key, and a `NOT EXISTS` subquery that leaves out licence keys) | **Backups > Schedules** "Copies to" column; **Vault > Keys**. Tests `Backup_schedules_list_their_world_and_destinations`, `Vault_lists_secrets_with_what_uses_them`, `Keys_leave_out_licence_keys_and_the_foundry_login` |
 | Derived tables | `EventQueries.EventsPerSystem` and `BackupQueries.Destinations` count in a derived table first so a join can't multiply rows; `VaultQueries.LicensedSystems` pages in a derived table | **Backups > Destinations**; test `Backup_destinations_count_copies_stored_size_and_schedules` |
 | GROUP BY report | `BackupOverviewQueries.BackupsPerSystem` (`COUNT`, `SUM`, `AVG`, `MAX` per system, from the view) and `EventQueries.EventsPerSystem` (`COUNT(CASE WHEN ...)` per severity, failed alerts from a derived table) | **Event log > Reports**: pick a report, press Generate. Tests `Backups_per_system_groups_the_backup_overview_view`, `Events_per_system_counts_severities_and_failed_alerts` |
 | VIEW | `v_backup_overview`: one row per backup with system, world, job status and copy counts; `LEFT JOIN`s and `COALESCE` so backups of deleted systems still show. Hand-written in the `BackupOverviewView` migration, in [`docs/sql/mysql-schema.sql`](sql/mysql-schema.sql) | `SELECT * FROM v_backup_overview ORDER BY created_utc DESC LIMIT 10;` in MySQL Workbench / DBeaver |
@@ -60,6 +60,18 @@ All hand-written queries are in `src/Planetarium.Data/Repositories/Sql/Queries/`
 
 The written explanation of the first three is in [REFLECTION.md](../REFLECTION.md#security-course-criterion-13)
 (a draft to be rewritten in my own words).
+
+## Known limitations
+
+| Limitation | Why, and what it means |
+|---|---|
+| MySQL and the SQL query mode are temporary | They are there for the course. Afterwards the `Sql` mode is removed and the app moves to SQLite, so both modes are kept equal by the same tests until then |
+| Nine tables are filled only by the test data | The app writes `instances`, `worlds`, `licences`, `secrets` and `settings`. `jobs`, `events`, `event_deliveries`, `backups`, `backup_copies`, `backup_destinations`, `backup_schedules`, `backup_schedule_destinations` and `notification_targets` have their schema, constraints and queries, but taking backups and sending alerts come in later versions. Until then the Backups pages and the Event log show the demo data |
+| Demo secrets can't be read | `seed.sql` stores `DEMO-NOT-A-REAL-SECRET` instead of ciphertext, because encrypted values only work with the key ring they were made with. The demo licences and keys list fine, but their values can't be read or used |
+| Secrets depend on the key ring | The encryption keys are in Planetarium's data volume, not in the database. A database restored without the same key ring can't read its secrets, which then have to be set again. The two must be backed up together |
+| `secrets` and `settings` are key/value tables | A deliberate choice (DATA-MODEL step 6): each row is one value, so the database can't check the type or meaning of a value; the C# code does |
+| Renaming a key copies its row | A key's name is the primary key other tables point at. Rather than adding `ON UPDATE CASCADE` to four foreign keys, a rename inserts a copy under the new name, moves the references and deletes the old row, all in one transaction |
+| No admin user name for Foundry 14 | Foundry 14 can require a user name as well as the admin key, but the `felddy/foundryvtt` image rewrites Foundry's options on every start and has no setting for it. Servers use the admin key only |
 
 ## Running the tests
 
