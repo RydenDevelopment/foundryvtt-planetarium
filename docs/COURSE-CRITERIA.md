@@ -58,8 +58,7 @@ All hand-written queries are in `src/Planetarium.Data/Repositories/Sql/Queries/`
 | Referential integrity | Foreign keys with `CASCADE` (children that only mean something with their parent), `SET NULL` (history: backups, events) and `RESTRICT` (secrets, licences in use, destinations in use); the composite launch-world key; `CHECK` constraints | Tests `Delete_instance_also_deletes_its_worlds`, `A_licence_or_secret_in_use_cannot_be_deleted` |
 | Encrypted secrets | `secrets.value_encrypted` holds only ciphertext (ASP.NET Core Data Protection); the key ring is in Planetarium's data volume, not the database. Values are never selected for lists | Vault: add a key, then `SELECT name, value_encrypted FROM secrets;` shows `CfDJ8...`. Test `Secret_values_are_stored_encrypted_and_read_back_in_plain_text` |
 
-The written explanation of the first three is in [REFLECTION.md](../REFLECTION.md#security-course-criterion-13)
-(a draft to be rewritten in my own words).
+The written explanation is in [REFLECTION.md](../REFLECTION.md#security-course-criterion-13).
 
 ## Running the tests
 

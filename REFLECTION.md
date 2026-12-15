@@ -107,70 +107,43 @@ the people using the tool. In MySQL each connection can be limited to only the p
 also handles larger amounts of data, so that might be a reason to switch back.
 
 ## Security (course criterion 13)
-<!-- Draft written by Claude on request (2026-12-12): rewrite it in my own words before handing in. -->
 
-Three layers, each one stopping what gets past the one before.
+An SQL injection is when input from a user is dropped straight into the original query as an extension of
+it. This lets the user write their own queries and inject them into the database. At best it opens up a
+security breach, and at worst it leads to substantial data loss. The project prevents this with
+parameterised queries: the user's text is sent separately from the SQL, so it is always treated as a value
+and never run as a command.
 
-### 1. SQL injection: user text is never SQL
+Setting up two database users is a way to limit how much harm can be done to the database. The user that
+handles migrations has to be allowed to change and even remove whole tables, so those intrusive commands
+need to be kept within the system itself. The application therefore runs as a user with more limited
+rights, mostly CRUD operations, which is still enough to make it functional.
 
-Every query lives in `src/Planetarium.Data/Repositories/Sql/Queries/` with `@Name` placeholders, and
-the C# code passes the values separately, as parameters (`SqlInstanceRepository.SearchAsync`). The driver handles a value as
-a value: quoted and escaped, never read as SQL. Typing `'; DROP TABLE instances; --` in the
-Systems search box searches for that text, finds nothing and drops nothing.
+A world is tightly tied to its instance, so if the instance is removed, the world goes too. A backup can
+exist outside an instance, so it's important to keep its history. If we want to recover it, we know when it
+was made and can follow the paper trail. A licence, in contrast, stands on its own and is only coupled to
+an instance to let the software run. If an instance is removed, the licence remains and can be reused for
+another one later.
 
-Two places needed more than a parameter:
-- **Sorting.** A column name can't be a parameter, and gluing the clicked column into `ORDER BY`
-  is the classic hole. Instead `@Sort` is a plain value and a `CASE` per column picks what to sort on
-  (`InstanceQueries.Search`). In C# the sort is an enum, so only known columns can be asked for.
-- **LIKE.** `%` and `_` are wildcards even inside a parameter. The pattern is built in C# with `!` as
-  escape character (`LIKE @Pattern ESCAPE '!'`), so `100%` finds "100%" and not everything.
-- Paging uses `LIMIT @Take OFFSET @Skip`, and the page size is capped in C# (`Paging.MaxPageSize`).
+A licence that is in use can't be deleted. It is what activates a Foundry instance and is required to keep
+it running, so removing it would break the instance. The only way to free up the licence is to replace it
+on the instance or delete the entire instance.
 
-Tests (`RepositoryTestBase`, both query modes, SQLite and MySQL): searching for
-`'; DROP TABLE instances; --`, `' OR '1'='1` and `%' OR 1=1 --` finds nothing and the table is
-still there; a system named `Robert'); DROP TABLE instances; --` is saved and read back unchanged.
+Since this tool handles sensitive data, it was important to protect that data in all layers of the
+application. Encrypting the secrets in the database keeps outsiders from reading them in plain text if they
+get access to the database or a copy of it. It doesn't protect against someone who also has the encryption
+key, which is stored outside the database in the application's data volume. It's important to keep the two
+separated, so a breach doesn't expose both at the same time.
 
-### 2. Least privilege: two MySQL users
+I chose not to have a login, since the tool is meant for internal use on a computer that should only be
+accessed within its own network. If the computer itself is compromised, the attacker has access to whatever
+they want anyway. The important part is that the tool itself doesn't become an attack vector into the
+system.
 
-| User | Rights | Used for |
-|---|---|---|
-| `planetarium_app` | `SELECT, INSERT, UPDATE, DELETE` on `planetarium.*` | everything the app does |
-| `planetarium_migrator` | `ALL` on `planetarium.*` (no other databases, no `GRANT OPTION`) | the EF Core migrations at startup |
-
-Script: `docs/sql/security.sql`. `deploy/compose.yaml` creates both users on MySQL's first start.
-If an injection hole ever slipped through, the app's own user still couldn't `DROP`, `ALTER` or
-`CREATE` tables, create users or read other databases: MySQL refuses with error 1142.
-`MySqlPrivilegeTests` checks this, and checks that the app (demo data, reports through the view,
-adding and deleting a system) still works as that user.
-
-Why two users and not one: the app changes the schema only when it starts after an update. Running
-the whole web app with `ALTER`/`DROP` rights for that is more power than it needs.
-Other choices:
-- Root is never used by the app; its password is random (`MYSQL_RANDOM_ROOT_PASSWORD`).
-- MySQL is only on Docker's internal `backend` network, so `'%'` as host means "any container on that
-  network". No other machine can reach it.
-- Considered and dropped: a read-only report user with `SELECT` on the view only. The app doesn't
-  need one.
-
-### 3. Referential integrity: the database keeps the data consistent
-
-Every relation is a foreign key, so the database itself refuses orphans. The `ON DELETE` rule says
-what happens to the child rows when a parent row is deleted:
-
-| Rule | Where | Why |
-|---|---|---|
-| `CASCADE` | worlds, jobs and backup schedules of an instance; copies of a backup; deliveries of an event; a schedule's destinations | They only mean something with their parent. Deleting a system deletes its worlds. |
-| `SET NULL` | `backups.instance_id`/`world_id`/`job_id`, `events.instance_id`/`job_id` | History must outlive what it is about: a backup of a deleted system can still be restored, and the event log keeps its entries. The name is copied onto the row (`instance_name`) so it still reads well. |
-| `RESTRICT` | secrets (licence keys, admin keys, destination credentials), licences used by an instance, a destination still in use, the launch world | Deleting these by accident would break something that still uses them. The app must clear or move the reference first. |
-
-More rules the database enforces, not the app:
-- **Composite foreign key** `(id, launch_world_id) -> worlds (instance_id, id)`: a system can only
-  launch one of its own worlds. A plain key would only check that the world exists.
-- **Unique keys**: service names, licence labels, a world's Foundry id per system, backup file names.
-- **CHECK constraints**: enum columns only accept known values (`ck_jobs_status`, ...), sizes are
-  `>= 0`, a job can't finish before it started.
-- **Transactions**: deleting a system clears its launch world and deletes the row in one
-  transaction. Loading or removing the demo data is one transaction too: all or nothing.
+I think the weakest point is that it's run by users who might not know how to set it up securely and who,
+in the worst case, expose it to the internet with no protection in between. A system can only be so secure,
+and in the end it's a trade-off between ease of use and security. Here it leans towards ease of use, since
+it's an internal tool.
 
 ## Trade-offs and risks
 
