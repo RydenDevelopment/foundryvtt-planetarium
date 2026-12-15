@@ -1,10 +1,10 @@
 # CLAUDE.md
 
 FoundryVTT Planetarium: a self-hosted tool to monitor, clone and back up Foundry VTT instances.
-Full scope: [docs/BRIEF.md](docs/BRIEF.md). Current state and next step: [PROGRESS.md](PROGRESS.md).
+Full scope: [docs/BRIEF.md](docs/BRIEF.md). Current state and next step: [PROGRESS.md](docs/PROGRESS.md).
 
 ## Start of every session
-Read this file, `docs/BRIEF.md` and `PROGRESS.md`, then continue from "Next step" in PROGRESS.md.
+Read this file, `docs/BRIEF.md` and `docs/PROGRESS.md`, then continue from "Next step" in PROGRESS.md.
 
 ## How we work
 - Build in small increments: skeleton first, then one feature at a time. Don't run ahead.
