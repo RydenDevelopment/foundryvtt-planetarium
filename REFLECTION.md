@@ -167,4 +167,30 @@ monitoring the servers that already exist should still work.
 
 ## What I learned
 
+I already knew the more basic aspects of using an SQL server and querying it for data: SELECTs, foreign
+keys and even transactions were familiar concepts. What I got a better grasp of was how joins work and what
+the differences between them are. That will be helpful in the future, since I now know when to use which
+join.
+
+The hardest part was designing the database first, setting up all its rules before I had a clear
+understanding of what I actually needed. A lot of the choices came from an idea of how I thought the system
+would look, and from that what data I needed and how it was related.
+
+This got a bit easier with an AI assistant that could guide me through the choices in front of me. I could
+use it as a sounding board, let it challenge my assumptions and also challenge its assumptions about how
+the system should be built. It helped me ease into designing the database first, rather than having to
+think of everything at once, which I'm not used to when building an application.
+
 ## What I would do differently
+
+I would limit the scope a bit more and reduce the number of tables to what the actual MVP needed, rather
+than building out an almost finished database from the start. At the same time, doing so gave me a lot of
+valuable experience, and it lets me choose a more appropriate scope if I use this approach again.
+
+The table I still have doubts about is `jobs`: how it should be implemented and how it connects to the
+backups. I will have to dig a little deeper into this and flesh out a solid plan for how these jobs should
+work, once I have solid backup functionality in place.
+
+The next step will without a doubt be to enable backups, just manual ones to begin with, and then being
+able to restore the data when needed. That would also make it possible to clone instances. Duplicating an
+adventure for additional groups, rather than setting it all up from the beginning, is a real time saver.
