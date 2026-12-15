@@ -1,7 +1,5 @@
 # Course notes: where the SQL is and how to run it
 
-Which file, query and test meets each course criterion: [COURSE-CRITERIA.md](COURSE-CRITERIA.md).
-
 Planetarium can run every database query as hand-written SQL (for the course) or as EF Core LINQ.
 The switch is `Storage:QueryMode` in `src/Planetarium.Web/appsettings.json`:
 
@@ -34,7 +32,7 @@ never pasted into the SQL text, which is what protects against SQL injection. Pa
 `@Take` (`LIMIT @Take OFFSET @Skip`), and a page is never larger than 200 rows.
 
 Security (privileges, SQL injection, referential integrity): the users and grants are in
-[sql/security.sql](sql/security.sql), the reasoning in [REFLECTION.md](../REFLECTION.md#security-course-criterion-13).
+[sql/security.sql](sql/security.sql), the reasoning in [REFLECTION.md](../REFLECTION.md#security).
 
 The schema itself (CREATE TABLE etc.) is in `docs/sql/mysql-schema.sql`; the design behind it is in
 [DATA-MODEL.md](DATA-MODEL.md).
