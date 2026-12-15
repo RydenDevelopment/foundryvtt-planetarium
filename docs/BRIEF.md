@@ -1,7 +1,7 @@
 # Project brief: Self-hosted FoundryVTT platform + FoundryVTT Planetarium
 
 > Original brief, kept as the reference for scope and decisions. Decisions made after it was
-> written (stack, course constraints, Git Flow, GitHub home) are in [PROGRESS.md](../PROGRESS.md)
+> written (stack, course constraints, Git Flow, GitHub home) are in [PROGRESS.md](PROGRESS.md)
 > and [CLAUDE.md](../CLAUDE.md).
 
 ## Context
@@ -223,7 +223,7 @@ A containerized service with a web UI.
 - Claude can't see my plan usage; I check it myself with `/usage` or a status line usage meter.
 - Work so that a session can end at any moment without losing anything:
   - **Small commits** after each finished step, on a feature branch.
-  - Keep **`PROGRESS.md`** in the repo up to date: done, in progress, the exact next step, and decisions made.
-  - **Before risky operations** (migrations, anything touching real instance data): write the plan, current state and backup location to `PROGRESS.md` first.
-- When I say **"wrap up"**: finish or safely stop the current step, commit, update `PROGRESS.md` with the next step, and stop.
-- New sessions start with: read `CLAUDE.md`, this brief and `PROGRESS.md`, then continue from the next step.
+  - Keep **`docs/PROGRESS.md`** in the repo up to date: done, in progress, the exact next step, and decisions made.
+  - **Before risky operations** (migrations, anything touching real instance data): write the plan, current state and backup location to `docs/PROGRESS.md` first.
+- When I say **"wrap up"**: finish or safely stop the current step, commit, update `docs/PROGRESS.md` with the next step, and stop.
+- New sessions start with: read `CLAUDE.md`, this brief and `docs/PROGRESS.md`, then continue from the next step.

@@ -46,7 +46,7 @@
 
 ## In progress
 - `feature/data-model` ready for PR into `develop` (from the user's `temp/data-model`, which can be deleted
-  once merged): the course data model in [course-project/DATA-MODEL.md](course-project/DATA-MODEL.md), steps 1-6 decided with
+  once merged): the course data model in [course-project/DATA-MODEL.md](../course-project/DATA-MODEL.md), steps 1-6 decided with
   the user, schema built (14 tables, `DataModelV1` migration for MySQL and SQLite, hand-edits documented in
   step 7), launch world replaces `is_active`, the hand-written SQL lives in `Repositories/Sql/Queries/`
   and the `RawSql` query mode is renamed `Sql` (old value still accepted). 52/52 tests pass on SQLite and
@@ -212,7 +212,9 @@ The course work is done: the database, the SQL, the demo data and REFLECTION.md.
 8. `feature/reflection` (2026-12-15): REFLECTION.md written from the user's own answers, and the criteria
    map removed (user's choice). Then the final course release into `main`, tagged: the version to be graded.
    Merged as PR #18. `feature/course-folder`: the course documents and SQL scripts moved from `docs/` (and
-   REFLECTION.md from the root) to `course-project/`, with a README as index. `docs/` keeps BRIEF.md.
+   REFLECTION.md from the root) to `course-project/`, with a README as index. `docs/` keeps BRIEF.md and
+   this file (moved there in the 0.6.0 release).
+   Release 0.6.0 (2026-12-15), the version to be graded: PR into `main`, then tag `v0.6.0`, then merge back.
 9. After grading, a new version without the course files: `course-project/COURSE-NOTES.md`, the demo data
    (`Demo/`, `seed.sql`, `seed-remove.sql`, the Settings section), and the SQL query mode and MySQL.
 10. After the course: CI build pipeline (GitHub Actions, Linux + Windows, MySQL service, a job that checks

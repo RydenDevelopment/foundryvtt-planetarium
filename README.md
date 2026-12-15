@@ -10,7 +10,7 @@ a whole server in a few clicks, so you can spend your prep time on the game inst
 A planetarium is a model of many worlds. This one keeps yours running.
 
 > **Status: early development.** The features below are the goals for the first release (v1)
-> and are being built now. See [PROGRESS.md](PROGRESS.md) for what works today.
+> and are being built now. See [PROGRESS.md](docs/PROGRESS.md) for what works today.
 
 ## Who it's for
 
